@@ -1,7 +1,7 @@
 /* Guarda la página en el teléfono para que abra aunque internet esté
    lento o caído. Las páginas y datos.json se piden primero a internet
    (para tener lo último) y, si no hay conexión, se usa la copia guardada. */
-var CACHE = "app-v4:" + self.registration.scope;
+var CACHE = "app-v6:" + self.registration.scope;
 var BASE = [
   "./", "index.html", "datos.json", "manifest.webmanifest",
   "app.js", "textos.js", "contenido.js", "ejercicios.js", "mapa-cuerpo.js",
@@ -11,7 +11,7 @@ var BASE = [
 ];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
-    return Promise.all(BASE.map(function (u) { return c.add(u).catch(function () {}); }));
+    return Promise.all(BASE.map(function (u) { return c.add(new Request(u, { cache: "reload" })).catch(function () {}); }));
   }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener("activate", function (e) {
@@ -25,10 +25,10 @@ self.addEventListener("fetch", function (e) {
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return; /* WhatsApp, GitHub, Instagram: directo */
   var path = url.pathname;
-  var fresh = req.mode === "navigate" || /\.(html|json|js|webmanifest)$/.test(path) || path.endsWith("/");
+  var fresh = req.mode === "navigate" || /\.(html|json|js|css|webmanifest)$/.test(path) || path.endsWith("/");
   var key = url.origin + url.pathname; /* sin ?v=... */
   if (fresh) {
-    e.respondWith(fetch(req).then(function (res) {
+    e.respondWith(fetch(req.url, { cache: "no-cache", credentials: "same-origin" }).then(function (res) {
       if (res.ok) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(key, copy); }); }
       return res;
     }).catch(function () {

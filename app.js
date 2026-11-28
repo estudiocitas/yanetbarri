@@ -15,6 +15,11 @@ var DEFAULT_DATA = {
 var DATA = DEFAULT_DATA;
 var lang = "es";
 
+/* Enlaza un evento solo si el elemento existe: si el teléfono tiene una
+   página vieja guardada, no se rompe todo lo demás. */
+function on(id, ev, fn) { var el = document.getElementById(id); if (el) el.addEventListener(ev, fn); }
+function byId(id) { return document.getElementById(id) || document.createElement("div"); }
+
 /* ---------- Guardado local (puede fallar en algunos navegadores) ---------- */
 var SITE = location.pathname.replace(/index\.html$/, "");
 function store(key, val) { try { localStorage.setItem(key + ":" + SITE, JSON.stringify(val)); } catch (e) {} }
@@ -66,7 +71,7 @@ function applyTheme() {
 }
 
 function renderThemeMenu() {
-  var menu = document.getElementById("theme-menu");
+  var menu = byId("theme-menu");
   var mine = temaCliente();
   var html = "<h4>" + esc(T("theme_title")) + "</h4>";
   var opts = [""].concat(TEMAS);
@@ -91,16 +96,16 @@ function renderThemeMenu() {
       closeThemeMenu();
     });
   }
-  document.getElementById("theme-toggle").setAttribute("aria-label", T("theme_btn"));
-  document.getElementById("theme-toggle").setAttribute("title", T("theme_btn"));
+  byId("theme-toggle").setAttribute("aria-label", T("theme_btn"));
+  byId("theme-toggle").setAttribute("title", T("theme_btn"));
 }
 function closeThemeMenu() {
-  document.getElementById("theme-menu").hidden = true;
-  document.getElementById("theme-toggle").setAttribute("aria-expanded", "false");
+  byId("theme-menu").hidden = true;
+  byId("theme-toggle").setAttribute("aria-expanded", "false");
 }
-document.getElementById("theme-toggle").addEventListener("click", function (e) {
+on("theme-toggle", "click", function (e) {
   e.stopPropagation();
-  var menu = document.getElementById("theme-menu");
+  var menu = byId("theme-menu");
   var open = menu.hidden;
   if (open) renderThemeMenu();
   menu.hidden = !open;
@@ -183,7 +188,7 @@ function goBack() {
   if (navStack.length > 1) navStack.pop();
   showView(navStack[navStack.length - 1]);
 }
-document.getElementById("back-btn").addEventListener("click", goBack);
+on("back-btn", "click", goBack);
 var gotoBtns = document.querySelectorAll("[data-goto]");
 for (var g = 0; g < gotoBtns.length; g++) {
   gotoBtns[g].addEventListener("click", function () { goTo(this.getAttribute("data-goto")); });
@@ -415,7 +420,7 @@ function renderExList() {
     var dl = daysLabel(rs[c]);
     chips += '<button type="button" class="chip" data-rid="' + esc(rs[c].id) + '" aria-pressed="' + (r && rs[c].id === r.id) + '">' + esc(routineName(rs[c])) + (dl ? ' <small class="chip-days">' + esc(dl) + "</small>" : "") + "</button>";
   }
-  var chipWrap = document.getElementById("routine-chips");
+  var chipWrap = byId("routine-chips");
   chipWrap.innerHTML = chips;
   chipWrap.hidden = rs.length < 2;
   var cb = chipWrap.querySelectorAll("[data-rid]");
@@ -423,8 +428,8 @@ function renderExList() {
     cb[b].addEventListener("click", function () { routineId = this.getAttribute("data-rid"); mapExId = null; renderExList(); renderMuscleMap(); renderTodayNote(); });
   }
   var isToday = r && todayRoutine() && todayRoutine().id === r.id;
-  document.getElementById("wod-title").textContent = r ? (isToday ? T("wod_today") + " · " : "") + routineName(r) : T("wod_today");
-  document.getElementById("wod-meta").textContent = r ? fillTpl("wod_meta_tpl", { k: r.ejercicios.length, m: routineMinutes(r) }) : "";
+  byId("wod-title").textContent = r ? (isToday ? T("wod_today") + " · " : "") + routineName(r) : T("wod_today");
+  byId("wod-meta").textContent = r ? fillTpl("wod_meta_tpl", { k: r.ejercicios.length, m: routineMinutes(r) }) : "";
   var html = '<div class="wod-table"><div class="wod-head"><span>' + T("th_exercise") + "</span><span>" + T("th_sets_reps") + "</span><span>" + T("th_target") + "</span></div>";
   if (r) {
     for (var i = 0; i < r.ejercicios.length; i++) {
@@ -438,12 +443,12 @@ function renderExList() {
     var rr = currentRoutine();
     openExercise(row.getAttribute("data-ex"), null, rr ? rr.ejercicios[+row.getAttribute("data-i")] : null);
   });
-  document.getElementById("lib-btn").textContent = fillTpl("lib_btn", { k: EXERCISES.length });
+  byId("lib-btn").textContent = fillTpl("lib_btn", { k: EXERCISES.length });
 }
 
 function renderTodayNote() {
   var r = todayRoutine();
-  document.getElementById("today-note").textContent = r ? fillTpl("today_note_tpl", { r: routineName(r), k: r.ejercicios.length, m: routineMinutes(r) }) : T("today_rest");
+  byId("today-note").textContent = r ? fillTpl("today_note_tpl", { r: routineName(r), k: r.ejercicios.length, m: routineMinutes(r) }) : T("today_rest");
 }
 
 /* ---------- Biblioteca de ejercicios ---------- */
@@ -455,11 +460,11 @@ function renderLibrary() {
   for (var c = 0; c < CATEGORIAS.length; c++) {
     cats += '<button type="button" class="chip" data-cat="' + CATEGORIAS[c].id + '" aria-pressed="' + (libCat === CATEGORIAS[c].id) + '">' + esc(CATEGORIAS[c][lang] || CATEGORIAS[c].es) + "</button>";
   }
-  var wrap = document.getElementById("lib-cats");
+  var wrap = byId("lib-cats");
   wrap.innerHTML = cats;
   var cb = wrap.querySelectorAll("[data-cat]");
   for (var b = 0; b < cb.length; b++) cb[b].addEventListener("click", function () { libCat = this.getAttribute("data-cat"); renderLibrary(); });
-  document.getElementById("lib-search").setAttribute("placeholder", T("lib_search"));
+  byId("lib-search").setAttribute("placeholder", T("lib_search"));
   renderLibraryList();
 }
 function renderLibraryList() {
@@ -475,11 +480,11 @@ function renderLibraryList() {
     n++;
     html += exRowHtml(ex, 0, ex.sets + " " + T("sets_word"), repsText(ex), 'data-ex="' + ex.id + '"');
   }
-  var list = document.getElementById("lib-list");
+  var list = byId("lib-list");
   list.innerHTML = n ? html + "</div>" : '<p class="empty-note">' + esc(T("lib_none")) + "</p>";
   bindRows(list, function (row) { openExercise(row.getAttribute("data-ex")); });
 }
-document.getElementById("lib-search").addEventListener("input", function () { libQ = this.value; renderLibraryList(); });
+on("lib-search", "input", function () { libQ = this.value; renderLibraryList(); });
 
 /* ---------- Ficha del ejercicio ---------- */
 function fillExercise(ex) {
@@ -487,7 +492,7 @@ function fillExercise(ex) {
   document.getElementById("ex-equip").textContent = ex.equip[lang];
   var pose = buildPose(ex);
   document.getElementById("ex-pose").innerHTML = pose;
-  document.getElementById("ex-pose-box").hidden = !pose;
+  byId("ex-pose-box").hidden = !pose;
   document.getElementById("map-front").innerHTML = buildBody("front", ex, false);
   document.getElementById("map-back").innerHTML = buildBody("back", ex, false);
   document.getElementById("ex-legend").innerHTML = legendHtml(ex);
@@ -573,7 +578,7 @@ function renderMuscleMap() {
   document.getElementById("map-ex-name").textContent = ex.name[lang];
   var pose = buildPose(ex);
   document.getElementById("map-pose").innerHTML = pose;
-  document.getElementById("map-pose-box").hidden = !pose;
+  byId("map-pose-box").hidden = !pose;
   document.getElementById("map-front-big").innerHTML = buildBody("front", ex, true);
   document.getElementById("map-back-big").innerHTML = buildBody("back", ex, true);
   var tapPaths = document.querySelectorAll("#view-mapa [data-group]");
@@ -609,12 +614,12 @@ function renderTapPanel() {
     exBtns[b].addEventListener("click", function () { openExercise(this.getAttribute("data-tap-ex")); });
   }
 }
-document.getElementById("map-open-ex").addEventListener("click", function () {
+on("map-open-ex", "click", function () {
   var r = currentRoutine(), it = null;
   if (r) for (var i = 0; i < r.ejercicios.length; i++) if (r.ejercicios[i].id === mapExId) it = r.ejercicios[i];
   openExercise(mapExId, null, it);
 });
-document.getElementById("express-btn").addEventListener("click", function () {
+on("express-btn", "click", function () {
   var r = currentRoutine();
   if (r) openExercise(r.ejercicios[0].id, "express_note", r.ejercicios[0]);
   else openExercise(EXERCISES[0].id, "express_note");
@@ -762,14 +767,14 @@ function renderCalendar() {
   if (selectedDate && !dayOpen(selectedDate)) { selectedDate = null; selectedSlot = null; }
   document.getElementById("cal-prev").disabled = calCursor <= new Date(today.getFullYear(), today.getMonth(), 1);
 }
-document.getElementById("cal-prev").addEventListener("click", function () {
+on("cal-prev", "click", function () {
   calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() - 1, 1); renderCalendar();
 });
-document.getElementById("cal-next").addEventListener("click", function () {
+on("cal-next", "click", function () {
   calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() + 1, 1); renderCalendar();
 });
-document.getElementById("book-service").addEventListener("change", updateMessage);
-document.getElementById("book-name").addEventListener("input", updateMessage);
+on("book-service", "change", updateMessage);
+on("book-name", "input", updateMessage);
 
 function waNumber() { return String((DATA.contacto && DATA.contacto.whatsapp) || "").replace(/\D/g, ""); }
 
@@ -809,11 +814,11 @@ function updateMessage() {
     wa.classList.remove("is-off");
   }
 }
-document.getElementById("wa-btn").addEventListener("click", function (e) {
+on("wa-btn", "click", function (e) {
   if (this.getAttribute("aria-disabled") === "true") e.preventDefault();
 });
 
-document.getElementById("copy-btn").addEventListener("click", function () {
+on("copy-btn", "click", function () {
   var box = document.getElementById("book-msg");
   var note = document.getElementById("copied-note");
   function done() { note.classList.add("show"); setTimeout(function () { note.classList.remove("show"); }, 3200); }
@@ -838,27 +843,21 @@ function renderInfo() {
 /* ---------- Todo junto ---------- */
 function renderAll() {
   if (activeLangs().indexOf(lang) < 0) lang = activeLangs()[0];
-  applyTheme();
-  renderThemeMenu();
-  applyBrand();
-  renderLangButtons();
-  applyI18n();
-  document.getElementById("nails-intro").textContent = T(servList("manicura").length ? "nails_intro" : "nails_intro_tbc");
-  renderWeekDots();
-  renderServices("nails-services", "manicura", 3, "nails-tbc");
-  renderServices("train-services", "entrenamiento", 2, "train-tbc");
-  renderExList();
-  renderTodayNote();
-  renderLibrary();
-  renderMuscleMap();
-  renderNutrition();
-  renderPortfolio();
-  renderServiceSelect();
-  renderCalendar();
-  renderSlots();
-  renderInfo();
-  updateMessage();
-  if (navStack[navStack.length - 1] === "ejercicio" && currentEx) fillExercise(currentEx);
+  var steps = [
+    applyTheme, renderThemeMenu, applyBrand, renderLangButtons, applyI18n,
+    function () { byId("nails-intro").textContent = T(servList("manicura").length ? "nails_intro" : "nails_intro_tbc"); },
+    renderWeekDots,
+    function () { renderServices("nails-services", "manicura", 3, "nails-tbc"); },
+    function () { renderServices("train-services", "entrenamiento", 2, "train-tbc"); },
+    renderExList, renderTodayNote, renderLibrary, renderMuscleMap, renderNutrition, renderPortfolio,
+    renderServiceSelect, renderCalendar, renderSlots, renderInfo, updateMessage,
+    function () { if (navStack[navStack.length - 1] === "ejercicio" && currentEx) fillExercise(currentEx); }
+  ];
+  /* Si una parte falla (por ejemplo, por un archivo viejo guardado en el
+     teléfono), las demás se siguen mostrando. */
+  for (var i = 0; i < steps.length; i++) {
+    try { steps[i](); } catch (e) { if (window.console) console.error("renderAll", i, e); }
+  }
 }
 
 function setData(d) {
@@ -866,6 +865,16 @@ function setData(d) {
   var out = JSON.parse(JSON.stringify(DEFAULT_DATA));
   for (var k in d) if (Object.prototype.hasOwnProperty.call(d, k)) out[k] = d[k];
   DATA = out;
+}
+
+/* Si el teléfono abrió una página vieja que no carga ejercicios.js,
+   se carga aquí y se vuelve a dibujar todo. */
+function ensureLibrary(done) {
+  if (typeof EXERCISES !== "undefined" && typeof CATEGORIAS !== "undefined") return;
+  var sc = document.createElement("script");
+  sc.src = "ejercicios.js?v=6";
+  sc.onload = done;
+  document.head.appendChild(sc);
 }
 
 /* 1) Datos guardados en el teléfono (si hay) para abrir rápido y sin internet.
@@ -876,6 +885,7 @@ function setData(d) {
   var saved = load("idioma");
   lang = saved && LANGS.indexOf(saved) >= 0 ? saved : (marca().idiomaInicial || "es");
   renderAll();
+  ensureLibrary(renderAll);
   fetch("datos.json?v=" + Date.now(), { cache: "no-store" })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (d) {

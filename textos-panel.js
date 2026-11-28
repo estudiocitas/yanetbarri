@@ -2,6 +2,7 @@
 var P18N = {
   es: {
     title: "Mi panel",
+    err_h: "Esta pestaña no se pudo mostrar", err_p: "Tus datos siguen guardados. Toca «Volver a cargar». Si sigue igual, manda una captura de esta pantalla.", err_reload: "Volver a cargar", err_missing: "Faltan archivos",
     tab_train: "Entrenos",
     tr_h: "Entrenos de tus clientas",
     tr_p: "Arma cada entreno con los {k} ejercicios de la biblioteca, ponle series y repeticiones y elige qué días toca. Tus clientas lo ven en «Entrenamiento» al publicar.",
@@ -114,6 +115,7 @@ var P18N = {
 
   en: {
     title: "My panel",
+    err_h: "This tab could not be shown", err_p: "Your data is still saved. Tap “Reload”. If it stays the same, send a screenshot of this screen.", err_reload: "Reload", err_missing: "Missing files",
     tab_train: "Workouts",
     tr_h: "Your clients' workouts",
     tr_p: "Build each workout from the {k} exercises in the library, set sets and reps and choose which days it's on. Clients see it under “Training” after you publish.",
@@ -220,6 +222,7 @@ var P18N = {
 
   pt: {
     title: "Meu painel",
+    err_h: "Esta aba não pôde ser mostrada", err_p: "Seus dados continuam salvos. Toque em “Recarregar”. Se continuar igual, mande uma captura desta tela.", err_reload: "Recarregar", err_missing: "Faltam arquivos",
     tab_train: "Treinos",
     tr_h: "Treinos das suas clientes",
     tr_p: "Monte cada treino com os {k} exercícios da biblioteca, defina séries e repetições e escolha os dias. As clientes veem em “Treino” quando você publicar.",

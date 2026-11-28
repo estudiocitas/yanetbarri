@@ -142,8 +142,20 @@ function render() {
   renderHeader();
   renderStatus();
   var fn = { agenda: viewAgenda, hours: viewHours, services: viewServices, train: viewTrain, clients: viewClients, page: viewPage, publish: viewPublish }[S.tab] || viewAgenda;
-  document.getElementById("p-main").innerHTML = fn();
-  afterRender();
+  var main = document.getElementById("p-main");
+  try {
+    main.innerHTML = fn();
+    afterRender();
+  } catch (e) {
+    /* Si algo falla, se muestra el motivo en vez de dejar la pantalla vacía. */
+    var faltan = [];
+    if (typeof SLOTS === "undefined") faltan.push("contenido.js");
+    if (typeof EXERCISES === "undefined" || typeof CATEGORIAS === "undefined") faltan.push("ejercicios.js");
+    if (typeof P18N === "undefined") faltan.push("textos-panel.js");
+    main.innerHTML = '<section class="card"><h2>' + esc(P("err_h")) + "</h2><p>" + esc(P("err_p")) + "</p>" +
+      '<p class="msg err">' + esc((e && (e.message || e)) + (faltan.length ? " · " + P("err_missing") + ": " + faltan.join(", ") : "")) + "</p>" +
+      '<div class="actions"><button type="button" class="btn" data-act="reload">' + esc(P("err_reload")) + "</button></div></section>";
+  }
 }
 
 /* ---------- opciones de servicio ---------- */
@@ -648,6 +660,7 @@ document.addEventListener("click", function (e) {
   var r;
   switch (act) {
     case "publish": publish(); break;
+    case "reload": location.reload(); break;
     case "paste": {
       var txt = document.getElementById("paste-box").value;
       var b = parseMessage(txt);
@@ -851,6 +864,16 @@ function normalize(d) {
     tab: (d && d.tab) || "agenda"
   };
 }
+/* Si el teléfono abrió una página vieja que no carga ejercicios.js,
+   se carga aquí y se vuelve a dibujar el panel. */
+function ensureLibrary(done) {
+  if (typeof EXERCISES !== "undefined" && typeof CATEGORIAS !== "undefined") return;
+  var sc = document.createElement("script");
+  sc.src = "ejercicios.js?v=6";
+  sc.onload = done;
+  document.head.appendChild(sc);
+}
+
 (function start() {
   var saved = null;
   try { saved = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
@@ -859,6 +882,7 @@ function normalize(d) {
     lang = S.lang || S.cfg.marca.idiomaInicial || "es";
     if (PLANGS.indexOf(lang) < 0) lang = "es";
     render();
+    ensureLibrary(render);
   }
   if (saved) { S = normalize(saved); go(); return; }
   S = normalize(null);
