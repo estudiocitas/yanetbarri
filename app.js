@@ -49,13 +49,67 @@ function activeLangs() {
 /* ---------- Apariencia (tema de color, ver temas.css) ---------- */
 var TEMAS = ["esmeralda", "rosa", "violeta", "claro", "noche"];
 var TEMA_BARRA = { esmeralda: "#123325", rosa: "#5c1f36", violeta: "#34205c", claro: "#f3e9df", noche: "#0b0b0c" };
+/* Colores de cada tema para las muestras del menú de la clienta. */
+var TEMA_MUESTRA = {
+  esmeralda: ["#123325", "#1f5a40", "#e6c36a"], rosa: ["#4a1730", "#a3446a", "#f0c0a0"],
+  violeta: ["#22143f", "#5a3a94", "#e8c98a"], claro: ["#f6ece2", "#e7d3c0", "#84604a"], noche: ["#050505", "#222226", "#d4af5a"]
+};
+/* La clienta puede elegir sus propios colores; se guardan solo en su teléfono.
+   Si no elige nada, se usan los que eligió la dueña en su panel. */
+function temaDuena() { var t = marca().tema; return TEMAS.indexOf(t) >= 0 ? t : "esmeralda"; }
+function temaCliente() { var t = load("tema-cliente"); return TEMAS.indexOf(t) >= 0 ? t : ""; }
 function applyTheme() {
-  var t = marca().tema;
-  if (TEMAS.indexOf(t) < 0) t = "esmeralda";
+  var t = temaCliente() || temaDuena();
   document.documentElement.setAttribute("data-tema", t);
   var meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", TEMA_BARRA[t]);
 }
+
+function renderThemeMenu() {
+  var menu = document.getElementById("theme-menu");
+  var mine = temaCliente();
+  var html = "<h4>" + esc(T("theme_title")) + "</h4>";
+  var opts = [""].concat(TEMAS);
+  for (var i = 0; i < opts.length; i++) {
+    var k = opts[i];
+    var show = k || temaDuena();
+    var mu = TEMA_MUESTRA[show];
+    var label = k ? T("theme_" + k) : T("theme_owner");
+    var on = mine === k;
+    html += '<button type="button" class="theme-opt" role="menuitemradio" aria-checked="' + on + '" data-tema-cli="' + k + '">' +
+      '<span class="sw" style="background:linear-gradient(135deg,' + mu[0] + "," + mu[1] + ");border-color:" + mu[2] + '"></span>' +
+      "<span>" + esc(label) + "</span>" + (on ? '<span class="ck">✓</span>' : "") + "</button>";
+  }
+  menu.innerHTML = html;
+  var btns = menu.querySelectorAll("[data-tema-cli]");
+  for (var b = 0; b < btns.length; b++) {
+    btns[b].addEventListener("click", function () {
+      var k = this.getAttribute("data-tema-cli");
+      if (k) store("tema-cliente", k); else { try { localStorage.removeItem("tema-cliente:" + SITE); } catch (e) {} }
+      applyTheme();
+      renderThemeMenu();
+      closeThemeMenu();
+    });
+  }
+  document.getElementById("theme-toggle").setAttribute("aria-label", T("theme_btn"));
+  document.getElementById("theme-toggle").setAttribute("title", T("theme_btn"));
+}
+function closeThemeMenu() {
+  document.getElementById("theme-menu").hidden = true;
+  document.getElementById("theme-toggle").setAttribute("aria-expanded", "false");
+}
+document.getElementById("theme-toggle").addEventListener("click", function (e) {
+  e.stopPropagation();
+  var menu = document.getElementById("theme-menu");
+  var open = menu.hidden;
+  if (open) renderThemeMenu();
+  menu.hidden = !open;
+  this.setAttribute("aria-expanded", String(open));
+});
+document.addEventListener("click", function (e) {
+  if (!e.target.closest(".theme-pick")) closeThemeMenu();
+});
+document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeThemeMenu(); });
 
 /* ---------- Marca: nombre, iniciales, Instagram ---------- */
 function applyBrand() {
@@ -627,6 +681,7 @@ function renderInfo() {
 function renderAll() {
   if (activeLangs().indexOf(lang) < 0) lang = activeLangs()[0];
   applyTheme();
+  renderThemeMenu();
   applyBrand();
   renderLangButtons();
   applyI18n();

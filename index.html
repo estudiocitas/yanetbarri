@@ -109,9 +109,34 @@
         font-family: "Marcellus", Georgia, serif;
         font-size: 17px; letter-spacing: 0.06em;
       }
-      .brandmark .bname { font-family: "Marcellus", Georgia, serif; font-size: 19px; line-height: 1.1; white-space: nowrap; }
+      .brandmark .bname { font-family: "Marcellus", Georgia, serif; font-size: 19px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .brandmark > div:last-child { min-width: 0; }
       .brandmark .bsub { font-size: 11.5px; color: var(--muted); letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; }
       .topbar .spacer { flex: 1; }
+      .theme-pick { flex: 0 0 auto; }
+      .topbar-in { position: relative; }
+      .theme-toggle {
+        width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 1px solid var(--line);
+        background: var(--surface); color: var(--ink-soft); display: grid; place-items: center; cursor: pointer; padding: 0;
+      }
+      .theme-toggle svg { width: 22px; height: 22px; }
+      .theme-toggle[aria-expanded="true"] { border-color: var(--brand); color: var(--brand); }
+      .theme-menu {
+        position: absolute; right: 12px; top: calc(100% + 2px); z-index: 60; width: min(250px, calc(100vw - 24px));
+        background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md);
+        box-shadow: var(--shadow); padding: 8px;
+      }
+      .theme-menu h4 { margin: 4px 8px 6px; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+      .theme-opt {
+        display: flex; align-items: center; gap: 10px; width: 100%; min-height: 2.75rem; padding: 6px 8px;
+        border: 0; background: transparent; color: var(--ink); border-radius: var(--radius-sm);
+        font: inherit; font-weight: 700; font-size: 14.5px; text-align: left; cursor: pointer;
+      }
+      .theme-opt:hover { background: var(--surface-2); }
+      .theme-opt[aria-checked="true"] { background: var(--accent-soft); }
+      .theme-opt .sw { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; border: 2px solid; }
+      .theme-opt .ck { margin-left: auto; color: var(--brand); font-weight: 800; }
+      @media (max-width: 400px) { .lang-toggle button { padding: 0 9px; } .topbar-in { gap: 8px; } }
       .lang-toggle {
         display: inline-flex; border: 1px solid var(--line); border-radius: 999px;
         background: var(--surface); padding: 3px; gap: 2px;
@@ -537,6 +562,12 @@
           </div>
         </div>
         <div class="spacer"></div>
+        <div class="theme-pick">
+          <button type="button" class="theme-toggle" id="theme-toggle" aria-haspopup="true" aria-expanded="false" aria-controls="theme-menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.8-1.7H17a4 4 0 0 0 4-4c0-4.4-4-8.2-9-8.2z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7.3" r="1.2"/><circle cx="15" cy="7.6" r="1.2"/></svg>
+          </button>
+          <div class="theme-menu" id="theme-menu" role="menu" hidden></div>
+        </div>
         <div class="lang-toggle" role="group" aria-label="Idioma / Language / Idioma" id="lang-toggle"></div>
       </div>
     </header>

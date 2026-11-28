@@ -106,6 +106,8 @@ var I18N = {
     load_note: "Carga sugerida según tu última sesión. Si hoy te cuesta más, baja el peso: la técnica manda.",
     express_note: "Modo express: haz solo los dos primeros ejercicios, con descansos cortos.",
     offline_note: "Sin conexión: se muestran los últimos datos guardados en tu teléfono.",
+    theme_btn: "Cambiar colores", theme_title: "Elige tus colores", theme_owner: "Los de {n}",
+    theme_esmeralda: "Esmeralda y oro", theme_rosa: "Rosa y oro rosa", theme_violeta: "Violeta y champán", theme_claro: "Claro (nude)", theme_noche: "Noche y oro",
     months_locale: "es-ES",
     dows: ["L", "M", "X", "J", "V", "S", "D"]
   },
@@ -212,6 +214,8 @@ var I18N = {
     load_note: "Suggested load based on your last session. If today feels heavier, lower the weight: technique comes first.",
     express_note: "Express mode: do only the first two exercises, with short rests.",
     offline_note: "Offline: showing the last data saved on your phone.",
+    theme_btn: "Change colors", theme_title: "Choose your colors", theme_owner: "{n}'s colors",
+    theme_esmeralda: "Emerald & gold", theme_rosa: "Rose & rose gold", theme_violeta: "Violet & champagne", theme_claro: "Light (nude)", theme_noche: "Night & gold",
     months_locale: "en-US",
     dows: ["M", "T", "W", "T", "F", "S", "S"]
   },
@@ -318,6 +322,8 @@ var I18N = {
     load_note: "Carga sugerida de acordo com a sua última sessão. Se hoje estiver mais difícil, diminua o peso: a técnica vem primeiro.",
     express_note: "Modo express: faça só os dois primeiros exercícios, com descansos curtos.",
     offline_note: "Sem conexão: mostrando os últimos dados salvos no seu celular.",
+    theme_btn: "Mudar cores", theme_title: "Escolha suas cores", theme_owner: "As de {n}",
+    theme_esmeralda: "Esmeralda e ouro", theme_rosa: "Rosa e ouro rosé", theme_violeta: "Violeta e champanhe", theme_claro: "Claro (nude)", theme_noche: "Noite e ouro",
     months_locale: "pt-BR",
     dows: ["S", "T", "Q", "Q", "S", "S", "D"]
   }
