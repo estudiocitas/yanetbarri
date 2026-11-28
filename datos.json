@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "actualizado": "",
+  "marca": {
+    "nombre": "Mey Laffita",
+    "nombreCorto": "Mey",
+    "iniciales": "ML",
+    "instagram": "mey_laffita_fitnes",
+    "idiomas": ["es", "en", "pt"],
+    "idiomaInicial": "es",
+    "roles": { "es": "", "en": "", "pt": "" },
+    "frase": { "es": "", "en": "", "pt": "" }
+  },
+  "contacto": {
+    "whatsapp": "",
+    "lugar": { "es": "", "en": "", "pt": "" },
+    "pago": { "es": "", "en": "", "pt": "" },
+    "deposito": { "es": "", "en": "", "pt": "" }
+  },
+  "servicios": {
+    "manicura": [],
+    "entrenamiento": []
+  },
+  "horario": {
+    "dias": [1, 2, 3, 4, 5, 6],
+    "bloques": ["08-10", "10-12", "12-14", "14-16", "16-18", "18-20"]
+  },
+  "bloqueos": {},
+  "ocupados": {}
+}

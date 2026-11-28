@@ -1,0 +1,750 @@
+/* Panel de la profesional. Todo se guarda en este teléfono
+   (localStorage). Al tocar «Publicar cambios», el panel escribe en
+   GitHub el archivo datos.json que lee la página de clientas.
+   Lo privado (clientas, nombres de la agenda, notas, motivos de
+   bloqueo y la clave de GitHub) nunca se publica. */
+"use strict";
+
+/* Cada copia del sitio (cada amiga) guarda sus datos aparte, aunque
+   compartan la misma cuenta de GitHub. */
+var KEY = "panel-estado-v1:" + location.pathname.replace(/panel\.html$/, "");
+var PLANGS = ["es", "en", "pt"];
+var EMPTY_CFG = {
+  marca: { nombre: "", nombreCorto: "", iniciales: "", instagram: "", idiomas: ["es", "en", "pt"], idiomaInicial: "es", roles: { es: "", en: "", pt: "" }, frase: { es: "", en: "", pt: "" } },
+  contacto: { whatsapp: "", lugar: { es: "", en: "", pt: "" }, pago: { es: "", en: "", pt: "" }, deposito: { es: "", en: "", pt: "" } },
+  servicios: { manicura: [], entrenamiento: [] },
+  horario: { dias: [1, 2, 3, 4, 5, 6], bloques: ["08-10", "10-12", "12-14", "14-16", "16-18", "18-20"] },
+  bloqueos: {}
+};
+var S = null;
+var lang = "es";
+var showPast = false;
+var editingClient = null;
+var clientSearch = "";
+
+/* ---------- utilidades ---------- */
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function esc(t) {
+  return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function P(key) {
+  var v = (P18N[lang] && P18N[lang][key]) || P18N.es[key] || key;
+  return v;
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function pad2(n) { return (n < 10 ? "0" : "") + n; }
+function todayKey() { var d = new Date(); return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+function fmtDate(key, withYear) {
+  var p = key.split("-");
+  var d = new Date(+p[0], +p[1] - 1, +p[2]);
+  var opt = { weekday: "long", day: "numeric", month: "long" };
+  if (withYear) opt.year = "numeric";
+  var s = d.toLocaleDateString(P("months_locale"), opt);
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+function slotLabel(id) { for (var i = 0; i < SLOTS.length; i++) if (SLOTS[i].id === id) return SLOTS[i][lang] || id; return id; }
+function txAny(obj) {
+  if (!obj) return "";
+  if (typeof obj === "string") return obj;
+  if (obj[lang]) return obj[lang];
+  for (var i = 0; i < PLANGS.length; i++) if (obj[PLANGS[i]]) return obj[PLANGS[i]];
+  return "";
+}
+function getPath(obj, path) {
+  var parts = path.split("."), o = obj;
+  for (var i = 0; i < parts.length; i++) { if (o == null) return ""; o = o[parts[i]]; }
+  return o == null ? "" : o;
+}
+function setPath(obj, path, val) {
+  var parts = path.split("."), o = obj;
+  for (var i = 0; i < parts.length - 1; i++) {
+    if (o[parts[i]] == null || typeof o[parts[i]] !== "object") o[parts[i]] = {};
+    o = o[parts[i]];
+  }
+  o[parts[parts.length - 1]] = val;
+}
+function mergeCfg(src) {
+  var out = clone(EMPTY_CFG);
+  if (!src) return out;
+  ["marca", "contacto", "horario"].forEach(function (k) {
+    if (src[k]) for (var f in src[k]) out[k][f] = src[k][f];
+  });
+  ["roles", "frase"].forEach(function (k) { if (!out.marca[k] || typeof out.marca[k] !== "object") out.marca[k] = {}; });
+  ["lugar", "pago", "deposito"].forEach(function (k) { if (!out.contacto[k] || typeof out.contacto[k] !== "object") out.contacto[k] = { es: String(out.contacto[k] || "") }; });
+  if (src.servicios) out.servicios = { manicura: src.servicios.manicura || [], entrenamiento: src.servicios.entrenamiento || [] };
+  if (src.bloqueos) out.bloqueos = src.bloqueos;
+  return out;
+}
+
+/* ---------- guardar ---------- */
+function persist() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("⚠ " + e.message); }
+}
+function changed() { S.dirty = true; persist(); renderStatus(); }
+var toastTimer = null;
+function toast(text) {
+  var t = document.getElementById("p-toast");
+  t.textContent = text; t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.hidden = true; }, 3200);
+}
+
+/* ---------- cabecera, idioma, pestañas, estado ---------- */
+var TABS = ["agenda", "hours", "services", "clients", "page", "publish"];
+function renderHeader() {
+  document.documentElement.lang = lang === "pt" ? "pt-BR" : lang;
+  var m = S.cfg.marca;
+  document.getElementById("p-mono").textContent = m.iniciales || "··";
+  document.getElementById("p-title").textContent = P("title") + (m.nombreCorto || m.nombre ? " · " + (m.nombreCorto || m.nombre) : "");
+  document.getElementById("p-sub").textContent = P("sub");
+  document.title = P("title");
+  var lh = "";
+  for (var i = 0; i < PLANGS.length; i++) lh += '<button type="button" data-plang="' + PLANGS[i] + '" aria-pressed="' + (PLANGS[i] === lang) + '">' + PLANGS[i].toUpperCase() + "</button>";
+  document.getElementById("p-lang").innerHTML = lh;
+  var th = "";
+  var names = { agenda: "tab_agenda", hours: "tab_hours", services: "tab_services", clients: "tab_clients", page: "tab_page", publish: "tab_publish" };
+  for (var t = 0; t < TABS.length; t++) th += '<button type="button" class="tab" role="tab" data-tab="' + TABS[t] + '" aria-selected="' + (S.tab === TABS[t]) + '">' + P(names[TABS[t]]) + "</button>";
+  document.getElementById("p-tabs").innerHTML = th;
+}
+function renderStatus() {
+  var el = document.getElementById("p-status");
+  if (S.dirty) {
+    el.className = "status dirty";
+    el.innerHTML = "<span>" + P("unpublished") + '</span><button type="button" class="btn gold small" data-act="publish">' + P("publish_now") + "</button>";
+  } else {
+    el.className = "status clean";
+    el.innerHTML = "<span>" + P("published_ok") + "</span><span>" + P("last_pub") + ": " + (S.lastPub ? new Date(S.lastPub).toLocaleString(P("months_locale")) : P("never")) + "</span>";
+  }
+}
+function render() {
+  renderHeader();
+  renderStatus();
+  var fn = { agenda: viewAgenda, hours: viewHours, services: viewServices, clients: viewClients, page: viewPage, publish: viewPublish }[S.tab] || viewAgenda;
+  document.getElementById("p-main").innerHTML = fn();
+  afterRender();
+}
+
+/* ---------- opciones de servicio ---------- */
+function serviceOptions(selected) {
+  var h = "";
+  var cats = [["manicura", "cat_nails", "nails"], ["entrenamiento", "cat_train", "training"]];
+  for (var c = 0; c < cats.length; c++) {
+    var list = S.cfg.servicios[cats[c][0]] || [];
+    h += '<optgroup label="' + esc(P(cats[c][1])) + '">';
+    h += '<option value="' + cats[c][2] + '|"' + (selected === cats[c][2] + "|" ? " selected" : "") + ">" + esc(P(cats[c][1])) + "</option>";
+    for (var i = 0; i < list.length; i++) {
+      var nm = txAny(list[i].nombre);
+      if (!nm) continue;
+      var v = cats[c][2] + "|" + nm;
+      h += '<option value="' + esc(v) + '"' + (selected === v ? " selected" : "") + ">" + esc(nm) + "</option>";
+    }
+    h += "</optgroup>";
+  }
+  h += '<option value="both|"' + (selected === "both|" ? " selected" : "") + ">" + esc(P("cat_both")) + "</option>";
+  return h;
+}
+function catLabel(cat) { return P(cat === "nails" ? "cat_nails" : cat === "training" ? "cat_train" : "cat_both"); }
+function slotOptions(selected) {
+  var h = "";
+  for (var i = 0; i < SLOTS.length; i++) h += '<option value="' + SLOTS[i].id + '"' + (selected === SLOTS[i].id ? " selected" : "") + ">" + esc(SLOTS[i][lang]) + "</option>";
+  return h;
+}
+
+/* ---------- AGENDA ---------- */
+function viewAgenda() {
+  var h = '<section class="card"><h2>' + P("paste_h") + "</h2><p>" + P("paste_p") + "</p>" +
+    '<div class="field"><textarea id="paste-box" placeholder="' + esc(P("paste_ph")) + '"></textarea></div>' +
+    '<div class="actions"><button type="button" class="btn" data-act="paste">' + P("paste_btn") + '</button></div><p class="msg" id="paste-msg"></p></section>';
+
+  h += '<section class="card"><h2>' + P("manual_h") + "</h2>" +
+    '<div class="row2"><div class="field"><label for="m-date">' + P("f_date") + '</label><input type="date" id="m-date" min="' + todayKey() + '"></div>' +
+    '<div class="field"><label for="m-slot">' + P("f_slot") + '</label><select id="m-slot">' + slotOptions("") + "</select></div></div>" +
+    '<div class="field"><label for="m-svc">' + P("f_service") + '</label><select id="m-svc">' + serviceOptions("nails|") + "</select></div>" +
+    '<div class="row2"><div class="field"><label for="m-name">' + P("f_name") + '</label><input type="text" id="m-name" autocomplete="off"></div>' +
+    '<div class="field"><label for="m-tel">' + P("f_phone") + '</label><input type="tel" id="m-tel" autocomplete="off"></div></div>' +
+    '<div class="field"><label for="m-note">' + P("f_note") + '</label><input type="text" id="m-note" autocomplete="off"></div>' +
+    '<div class="actions"><button type="button" class="btn" data-act="add-booking">' + P("add_btn") + '</button></div><p class="msg" id="manual-msg"></p></section>';
+
+  var tk = todayKey();
+  var list = S.reservas.slice().sort(function (a, b) { return (a.fecha + a.bloque).localeCompare(b.fecha + b.bloque); });
+  var up = list.filter(function (r) { return r.fecha >= tk; });
+  var past = list.filter(function (r) { return r.fecha < tk; }).reverse();
+  h += '<section class="card"><h2>' + P("list_h") + "</h2>";
+  h += up.length ? bookingsHtml(up) : '<p class="empty">' + P("list_empty") + "</p>";
+  if (past.length) {
+    h += '<div class="actions"><button type="button" class="btn ghost small" data-act="toggle-past">' + P(showPast ? "hide_past" : "show_past") + " (" + past.length + ")</button></div>";
+    if (showPast) h += bookingsHtml(past);
+  }
+  return h + "</section>";
+}
+function bookingsHtml(list) {
+  var h = "", lastDay = "";
+  for (var i = 0; i < list.length; i++) {
+    var r = list[i];
+    if (r.fecha !== lastDay) { h += '<div class="day-h">' + esc(fmtDate(r.fecha)) + "</div>"; lastDay = r.fecha; }
+    var st = r.estado || "pending";
+    var cl = findClientByName(r.nombre);
+    h += '<div class="bk ' + st + '"><div class="bk-top"><span class="bk-name">' + esc(r.nombre) + '</span><span class="pill ' + st + '">' + P("st_" + st) + "</span></div>" +
+      '<div class="bk-meta">' + esc(slotLabel(r.bloque)) + " · " + esc(r.svc || catLabel(r.cat)) + (r.tel ? " · " + esc(r.tel) : "") + "</div>" +
+      (r.nota ? '<div class="bk-meta">' + esc(r.nota) + "</div>" : "") +
+      (cl && cl.alergias ? '<div class="alert">⚠ ' + P("cl_allergy_alert") + ": " + esc(cl.alergias) + "</div>" : "") +
+      '<div class="actions">';
+    if (st === "pending") h += '<button type="button" class="btn small" data-act="confirm" data-id="' + r.id + '">' + P("btn_confirm") + "</button>";
+    if (st === "confirmed") h += '<a class="btn small" target="_blank" rel="noopener" href="' + esc(notifyLink(r)) + '">' + P("btn_notify") + "</a>";
+    if (st !== "cancelled") h += '<button type="button" class="btn ghost small" data-act="cancel" data-id="' + r.id + '">' + P("btn_cancel") + "</button>";
+    else h += '<button type="button" class="btn ghost small" data-act="reopen" data-id="' + r.id + '">' + P("btn_reopen") + "</button>";
+    h += '<button type="button" class="btn danger small" data-act="delete" data-id="' + r.id + '">' + P("btn_delete") + "</button></div></div>";
+  }
+  return h;
+}
+function notifyLink(r) {
+  var txt = P("notify_msg").replace("{c}", r.nombre).replace("{d}", fmtDate(r.fecha)).replace("{h}", slotLabel(r.bloque));
+  var num = String(r.tel || "").replace(/\D/g, "");
+  return "https://wa.me/" + num + "?text=" + encodeURIComponent(txt);
+}
+function findClientByName(name) {
+  var n = String(name || "").trim().toLowerCase();
+  if (!n) return null;
+  for (var i = 0; i < S.clientas.length; i++) if (String(S.clientas[i].nombre || "").trim().toLowerCase() === n) return S.clientas[i];
+  return null;
+}
+function findBooking(id) { for (var i = 0; i < S.reservas.length; i++) if (S.reservas[i].id === id) return S.reservas[i]; return null; }
+function isBlocked(fecha, bloque) {
+  var b = S.cfg.bloqueos[fecha] || [];
+  return b.indexOf("all") >= 0 || b.indexOf(bloque) >= 0;
+}
+
+function parseMessage(text) {
+  var m = /#R\s+(\d{4}-\d{2}-\d{2})\s+(\d{2}-\d{2})\s+(nails|training|both)/.exec(text);
+  if (!m) return null;
+  var nm = /(?:soy|I'm|I am|sou)\s+([^.\n]+?)\./i.exec(text);
+  var sv = /"([^"]+)"/.exec(text);
+  return { fecha: m[1], bloque: m[2], cat: m[3], nombre: nm ? nm[1].trim() : "?", svc: sv ? sv[1] : "" };
+}
+function addBooking(b, msgId) {
+  var dup = S.reservas.filter(function (r) { return r.fecha === b.fecha && r.bloque === b.bloque && r.nombre.toLowerCase() === b.nombre.toLowerCase(); });
+  if (dup.length) { toast(P("paste_ok")); return; }
+  b.id = uid(); b.estado = "pending"; b.creada = new Date().toISOString();
+  S.reservas.push(b);
+  persist();
+  render();
+  var el = document.getElementById(msgId);
+  if (el) { el.className = "msg ok"; el.textContent = P("paste_ok"); }
+}
+
+/* ---------- HORARIO ---------- */
+function viewHours() {
+  var dl = P("dows_long");
+  var order = [1, 2, 3, 4, 5, 6, 0];
+  var h = '<section class="card"><h2>' + P("days_h") + '</h2><div class="checks">';
+  for (var i = 0; i < order.length; i++) {
+    var d = order[i];
+    h += '<label class="check"><input type="checkbox" data-day="' + d + '"' + (S.cfg.horario.dias.indexOf(d) >= 0 ? " checked" : "") + ">" + dl[d] + "</label>";
+  }
+  h += '</div><h3>' + P("slots_h") + '</h3><p class="hint">' + P("slots_p") + '</p><div class="checks">';
+  for (var s = 0; s < SLOTS.length; s++) {
+    h += '<label class="check"><input type="checkbox" data-offer="' + SLOTS[s].id + '"' + (S.cfg.horario.bloques.indexOf(SLOTS[s].id) >= 0 ? " checked" : "") + ">" + esc(SLOTS[s][lang]) + "</label>";
+  }
+  h += "</div></section>";
+
+  h += '<section class="card"><h2>' + P("block_h") + "</h2><p>" + P("block_p") + "</p>" +
+    '<div class="field"><label for="b-date">' + P("f_date") + '</label><input type="date" id="b-date" min="' + todayKey() + '"></div>' +
+    '<div class="checks"><label class="check"><input type="checkbox" id="b-all">' + P("block_all") + "</label>";
+  for (var k = 0; k < SLOTS.length; k++) h += '<label class="check"><input type="checkbox" data-bslot="' + SLOTS[k].id + '">' + esc(SLOTS[k][lang]) + "</label>";
+  h += '</div><div class="field"><label for="b-reason">' + P("block_reason") + '</label><input type="text" id="b-reason" autocomplete="off"></div>' +
+    '<div class="actions"><button type="button" class="btn" data-act="block">' + P("block_btn") + '</button></div><p class="msg" id="block-msg"></p>';
+
+  var keys = Object.keys(S.cfg.bloqueos).filter(function (k2) { return k2 >= todayKey(); }).sort();
+  h += "<h3>" + P("blocks_list") + "</h3>";
+  if (!keys.length) h += '<p class="empty">' + P("blocks_empty") + "</p>";
+  for (var j = 0; j < keys.length; j++) {
+    var arr = S.cfg.bloqueos[keys[j]];
+    var what = arr.indexOf("all") >= 0 ? P("block_all") : arr.map(slotLabel).join(", ");
+    var why = (S.motivos || {})[keys[j]];
+    h += '<div class="list-row"><span><strong>' + esc(fmtDate(keys[j], true)) + "</strong><br><span class=\"hint\">" + esc(what) + (why ? " · " + esc(why) : "") + "</span></span>" +
+      '<button type="button" class="btn ghost small" data-act="unblock" data-date="' + keys[j] + '">' + P("unblock") + "</button></div>";
+  }
+  return h + "</section>";
+}
+
+/* ---------- SERVICIOS ---------- */
+function viewServices() {
+  var langs = S.cfg.marca.idiomas && S.cfg.marca.idiomas.length ? S.cfg.marca.idiomas : ["es"];
+  var h = "";
+  var cats = [["manicura", "svc_nails_h"], ["entrenamiento", "svc_train_h"]];
+  for (var c = 0; c < cats.length; c++) {
+    var cat = cats[c][0];
+    var list = S.cfg.servicios[cat];
+    h += '<section class="card"><h2>' + P(cats[c][1]) + "</h2><p>" + P("svc_p") + "</p>";
+    if (!list.length) h += '<p class="empty">' + P("svc_empty") + "</p>";
+    for (var i = 0; i < list.length; i++) {
+      var base = "servicios." + cat + "." + i;
+      h += '<div class="svc-item">';
+      for (var l = 0; l < langs.length; l++) {
+        h += '<div class="field"><label>' + P("svc_name") + " (" + langs[l].toUpperCase() + ')</label><input type="text" data-path="' + base + ".nombre." + langs[l] + '" value="' + esc(getPath(S.cfg, base + ".nombre." + langs[l])) + '"></div>';
+      }
+      h += '<div class="row2"><div class="field"><label>' + P("svc_price") + '</label><input type="text" data-path="' + base + '.precio" value="' + esc(list[i].precio || "") + '"></div>' +
+        '<div class="field"><label>' + P("svc_dur") + '</label><input type="text" data-path="' + base + '.duracion" value="' + esc(list[i].duracion || "") + '"></div></div>' +
+        '<div class="actions">' + (i > 0 ? '<button type="button" class="btn ghost small" data-act="svc-up" data-cat="' + cat + '" data-i="' + i + '">↑ ' + P("svc_up") + "</button>" : "") +
+        '<button type="button" class="btn danger small" data-act="svc-del" data-cat="' + cat + '" data-i="' + i + '">' + P("svc_remove") + "</button></div></div>";
+    }
+    h += '<div class="actions"><button type="button" class="btn" data-act="svc-add" data-cat="' + cat + '">+ ' + P("svc_add") + "</button></div></section>";
+  }
+  return h;
+}
+
+/* ---------- CLIENTAS ---------- */
+function viewClients() {
+  var h = '<section class="card"><h2>' + P("cl_h") + "</h2><p>" + P("cl_p") + "</p>";
+  var ed = editingClient ? (editingClient === "new" ? { id: "new", nombre: "", tel: "", alergias: "", objetivos: "", notas: "" } : findClient(editingClient)) : null;
+  if (ed) {
+    h += '<div class="svc-item"><div class="row2"><div class="field"><label for="c-name">' + P("cl_name") + '</label><input type="text" id="c-name" value="' + esc(ed.nombre) + '"></div>' +
+      '<div class="field"><label for="c-tel">' + P("cl_phone") + '</label><input type="tel" id="c-tel" value="' + esc(ed.tel) + '"></div></div>' +
+      '<div class="field"><label for="c-all">' + P("cl_allergy") + '</label><input type="text" id="c-all" value="' + esc(ed.alergias) + '"></div>' +
+      '<div class="field"><label for="c-goals">' + P("cl_goals") + '</label><input type="text" id="c-goals" value="' + esc(ed.objetivos) + '"></div>' +
+      '<div class="field"><label for="c-notes">' + P("cl_notes") + '</label><textarea id="c-notes">' + esc(ed.notas) + "</textarea></div>" +
+      '<div class="actions"><button type="button" class="btn" data-act="cl-save">' + P("cl_save") + '</button><button type="button" class="btn ghost" data-act="cl-close">' + P("btn_cancel") + "</button></div></div>";
+  } else {
+    h += '<div class="actions"><button type="button" class="btn" data-act="cl-new">+ ' + P("cl_add") + "</button></div>";
+  }
+  if (S.clientas.length) {
+    h += '<div class="field"><input type="search" id="c-search" placeholder="' + esc(P("cl_search")) + '" value="' + esc(clientSearch) + '"></div><div id="c-list">' + clientListHtml() + "</div>";
+  } else if (!ed) {
+    h += '<p class="empty">' + P("cl_empty") + "</p>";
+  }
+  return h + "</section>";
+}
+function clientListHtml() {
+  var q = clientSearch.trim().toLowerCase();
+  var list = S.clientas.filter(function (c) { return !q || String(c.nombre).toLowerCase().indexOf(q) >= 0; })
+    .sort(function (a, b) { return String(a.nombre).localeCompare(String(b.nombre)); });
+  var h = "";
+  for (var i = 0; i < list.length; i++) {
+    var c = list[i];
+    h += '<div class="bk"><div class="bk-top"><span class="bk-name">' + esc(c.nombre) + "</span>" + (c.tel ? '<span class="bk-meta">' + esc(c.tel) + "</span>" : "") + "</div>" +
+      (c.alergias ? '<div class="alert">⚠ ' + P("cl_allergy_alert") + ": " + esc(c.alergias) + "</div>" : "") +
+      (c.objetivos ? '<div class="bk-meta"><strong>' + P("cl_goals") + ":</strong> " + esc(c.objetivos) + "</div>" : "") +
+      (c.notas ? '<div class="bk-meta" style="white-space:pre-line">' + esc(c.notas) + "</div>" : "") +
+      '<div class="actions"><button type="button" class="btn ghost small" data-act="cl-edit" data-id="' + c.id + '">' + P("cl_edit") + '</button>' +
+      '<button type="button" class="btn danger small" data-act="cl-del" data-id="' + c.id + '">' + P("cl_remove") + "</button></div></div>";
+  }
+  return h;
+}
+function findClient(id) { for (var i = 0; i < S.clientas.length; i++) if (S.clientas[i].id === id) return S.clientas[i]; return null; }
+
+/* ---------- MI PÁGINA ---------- */
+function inputField(label, path, type) {
+  return '<div class="field"><label>' + esc(label) + '</label><input type="' + (type || "text") + '" data-path="' + path + '" value="' + esc(getPath(S.cfg, path)) + '"></div>';
+}
+function viewPage() {
+  var m = S.cfg.marca;
+  var langs = m.idiomas && m.idiomas.length ? m.idiomas : ["es"];
+  var h = '<section class="card"><h2>' + P("brand_h") + "</h2>" +
+    inputField(P("b_name"), "marca.nombre") +
+    '<div class="row2">' + inputField(P("b_short"), "marca.nombreCorto") + inputField(P("b_ini"), "marca.iniciales") + "</div>" +
+    inputField(P("b_ig"), "marca.instagram") + "</section>";
+
+  h += '<section class="card"><h2>' + P("langs_h") + "</h2><p>" + P("langs_p") + '</p><div class="checks">';
+  for (var i = 0; i < PLANGS.length; i++) {
+    h += '<label class="check"><input type="checkbox" data-plang-on="' + PLANGS[i] + '"' + (langs.indexOf(PLANGS[i]) >= 0 ? " checked" : "") + ">" + esc(P18N[PLANGS[i]] ? { es: "Español", en: "English", pt: "Português" }[PLANGS[i]] : PLANGS[i]) + "</label>";
+  }
+  h += '</div><div class="field"><label for="first-lang">' + P("lang_first") + '</label><select id="first-lang">';
+  for (var j = 0; j < langs.length; j++) h += '<option value="' + langs[j] + '"' + (m.idiomaInicial === langs[j] ? " selected" : "") + ">" + { es: "Español", en: "English", pt: "Português" }[langs[j]] + "</option>";
+  h += "</select></div></section>";
+
+  h += '<section class="card"><h2>' + P("texts_h") + "</h2><p>" + P("texts_p") + "</p>";
+  for (var k = 0; k < langs.length; k++) {
+    h += inputField(P("b_roles") + " · " + langs[k].toUpperCase(), "marca.roles." + langs[k]) +
+      inputField(P("b_phrase") + " · " + langs[k].toUpperCase(), "marca.frase." + langs[k]);
+  }
+  h += "</section>";
+
+  h += '<section class="card"><h2>' + P("contact_h") + "</h2>" + inputField(P("c_wa"), "contacto.whatsapp", "tel");
+  var fields = [["c_place", "lugar"], ["c_pay", "pago"], ["c_dep", "deposito"]];
+  for (var f = 0; f < fields.length; f++) {
+    for (var l = 0; l < langs.length; l++) h += inputField(P(fields[f][0]) + " · " + langs[l].toUpperCase(), "contacto." + fields[f][1] + "." + langs[l]);
+  }
+  return h + "</section>";
+}
+
+/* ---------- PUBLICAR ---------- */
+function viewPublish() {
+  var g = S.gh || {};
+  var h = '<section class="card"><h2>' + P("pub_h") + "</h2><p>" + P("pub_p") + "</p>" +
+    '<div class="actions"><button type="button" class="btn gold" data-act="publish">' + P("publish_now") + '</button><a class="btn ghost" href="./" target="_blank" rel="noopener">' + P("open_page") + "</a></div>" +
+    '<p class="msg" id="pub-msg"></p><p class="hint">' + P("last_pub") + ": " + (S.lastPub ? esc(new Date(S.lastPub).toLocaleString(P("months_locale"))) : P("never")) + "</p></section>";
+
+  h += '<section class="card"><h2>' + P("gh_h") + "</h2><p>" + P("gh_p") + "</p>" +
+    '<div class="row2"><div class="field"><label for="g-owner">' + P("gh_user") + '</label><input type="text" id="g-owner" autocapitalize="off" autocomplete="off" spellcheck="false" value="' + esc(g.owner || guessOwner()) + '"></div>' +
+    '<div class="field"><label for="g-repo">' + P("gh_repo") + '</label><input type="text" id="g-repo" autocapitalize="off" autocomplete="off" spellcheck="false" value="' + esc(g.repo || guessRepo()) + '"></div></div>' +
+    '<div class="row2"><div class="field"><label for="g-branch">' + P("gh_branch") + '</label><input type="text" id="g-branch" autocapitalize="off" autocomplete="off" spellcheck="false" value="' + esc(g.branch || "main") + '"></div>' +
+    '<div class="field"><label for="g-token">' + P("gh_token") + '</label><input type="password" id="g-token" autocomplete="off" value="' + esc(g.token || "") + '"></div></div>' +
+    '<div class="actions"><button type="button" class="btn" data-act="gh-save">' + P("gh_save") + '</button><button type="button" class="btn ghost" data-act="gh-test">' + P("gh_test") + '</button></div><p class="msg" id="gh-msg"></p></section>';
+
+  h += '<section class="card"><h2>' + P("sync_h") + "</h2><p>" + P("sync_p") + '</p><div class="actions"><button type="button" class="btn ghost" data-act="sync">' + P("sync_btn") + "</button></div></section>";
+
+  h += '<section class="card"><h2>' + P("backup_h") + "</h2><p>" + P("backup_p") + "</p>" +
+    '<div class="actions"><button type="button" class="btn" data-act="backup">' + P("backup_btn") + '</button><button type="button" class="btn ghost" data-act="restore">' + P("restore_btn") + "</button></div>" +
+    '<input type="file" id="restore-file" accept="application/json,.json" hidden></section>';
+  return h;
+}
+/* En usuario.github.io/repositorio/panel.html se adivina el usuario y el repositorio. */
+function guessOwner() {
+  var m = /^([a-z0-9-]+)\.github\.io$/i.exec(location.hostname);
+  return m ? m[1] : "";
+}
+function guessRepo() {
+  if (!guessOwner()) return "";
+  var parts = location.pathname.split("/").filter(Boolean);
+  if (parts.length && parts[parts.length - 1].indexOf(".") >= 0) parts.pop();
+  return parts.length ? parts[0] : location.hostname;
+}
+
+function publicData() {
+  var tk = todayKey();
+  var cfg = clone(S.cfg);
+  var bloqueos = {};
+  for (var k in cfg.bloqueos) if (k >= tk && cfg.bloqueos[k].length) bloqueos[k] = cfg.bloqueos[k];
+  var ocupados = {};
+  for (var i = 0; i < S.reservas.length; i++) {
+    var r = S.reservas[i];
+    if (r.estado === "confirmed" && r.fecha >= tk) {
+      if (!ocupados[r.fecha]) ocupados[r.fecha] = [];
+      if (ocupados[r.fecha].indexOf(r.bloque) < 0) ocupados[r.fecha].push(r.bloque);
+    }
+  }
+  return { version: 1, actualizado: new Date().toISOString(), marca: cfg.marca, contacto: cfg.contacto, servicios: cfg.servicios, horario: cfg.horario, bloqueos: bloqueos, ocupados: ocupados };
+}
+function manifestFor(m) {
+  var name = m.nombre || "App";
+  return JSON.stringify({
+    name: name, short_name: (m.nombreCorto && name.length > 14) ? m.nombreCorto : name,
+    description: "Manicura y entrenamiento · Manicure e treino · Nails and training",
+    id: "./", start_url: "./", scope: "./", display: "standalone",
+    background_color: "#f5f1e8", theme_color: "#123325",
+    icons: [
+      { src: "icon-192.png", sizes: "192x192", type: "image/png", purpose: "any maskable" },
+      { src: "icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }
+    ]
+  }, null, 2) + "\n";
+}
+function iconBase64(size, initials) {
+  var c = document.createElement("canvas"); c.width = size; c.height = size;
+  var x = c.getContext("2d");
+  x.fillStyle = "#123325"; x.fillRect(0, 0, size, size);
+  var r = size * 0.36, mid = size / 2;
+  x.strokeStyle = "#e6c36a"; x.lineWidth = Math.max(2, size / 64);
+  x.beginPath(); x.arc(mid, mid, r, 0, Math.PI * 2); x.stroke();
+  x.strokeStyle = "#b98a2f"; x.lineWidth = Math.max(1, size / 160);
+  x.beginPath(); x.arc(mid, mid, r + size * 0.035, 0, Math.PI * 2); x.stroke();
+  x.fillStyle = "#fbefcf"; x.textAlign = "center"; x.textBaseline = "middle";
+  x.font = Math.round(size * 0.27) + 'px "Marcellus", Georgia, serif';
+  x.fillText(initials, mid, mid + size * 0.01);
+  return c.toDataURL("image/png").split(",")[1];
+}
+function b64utf8(str) {
+  var bytes = new TextEncoder().encode(str), bin = "";
+  for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+function ghFetch(path, opts) {
+  var g = S.gh;
+  opts = opts || {};
+  opts.headers = { "Accept": "application/vnd.github+json", "Authorization": "Bearer " + g.token, "X-GitHub-Api-Version": "2022-11-28" };
+  if (opts.body) opts.headers["Content-Type"] = "application/json";
+  return fetch("https://api.github.com/repos/" + encodeURIComponent(g.owner) + "/" + encodeURIComponent(g.repo) + path, opts);
+}
+function ghError(status) {
+  if (status === 401 || status === 403) return P("err_401");
+  if (status === 404) return P("err_404");
+  if (!status) return P("err_net");
+  return P("pub_err") + " (" + status + ")";
+}
+function putFile(path, b64, message) {
+  var branch = S.gh.branch || "main";
+  return ghFetch("/contents/" + path + "?ref=" + encodeURIComponent(branch) + "&t=" + Date.now(), { cache: "no-store" }).then(function (r) {
+    if (r.status === 404) return null;
+    if (!r.ok) throw { status: r.status };
+    return r.json();
+  }).then(function (cur) {
+    var body = { message: message, content: b64, branch: branch };
+    if (cur && cur.sha) body.sha = cur.sha;
+    return ghFetch("/contents/" + path, { method: "PUT", body: JSON.stringify(body) });
+  }).then(function (r) {
+    if (!r.ok) throw { status: r.status };
+    return r.json();
+  });
+}
+function ghReady() { var g = S.gh || {}; return g.owner && g.repo && g.token; }
+var publishing = false;
+function publish() {
+  if (publishing) return;
+  if (!ghReady()) { toast(P("gh_missing")); S.tab = "publish"; persist(); render(); return; }
+  publishing = true;
+  toast(P("pub_working"));
+  var msgEl = document.getElementById("pub-msg");
+  if (msgEl) { msgEl.className = "msg"; msgEl.textContent = P("pub_working"); }
+  var data = publicData();
+  var m = S.cfg.marca;
+  var ini = (m.iniciales || "").trim().slice(0, 3) || "··";
+  var steps = [
+    function () { return putFile("datos.json", b64utf8(JSON.stringify(data, null, 2) + "\n"), "Actualizar datos desde el panel"); }
+  ];
+  if (S.lastManifestName !== (m.nombre || "") + "|" + (m.nombreCorto || "")) {
+    steps.push(function () { return putFile("manifest.webmanifest", b64utf8(manifestFor(m)), "Actualizar nombre de la app"); });
+  }
+  if (S.lastIcon !== ini) {
+    steps.push(function () {
+      var ready = document.fonts && document.fonts.load ? document.fonts.load('100px "Marcellus"') : Promise.resolve();
+      return ready.catch(function () {}).then(function () { return putFile("icon-192.png", iconBase64(192, ini), "Actualizar icono"); });
+    });
+    steps.push(function () { return putFile("icon-512.png", iconBase64(512, ini), "Actualizar icono"); });
+  }
+  var chain = Promise.resolve();
+  steps.forEach(function (s) { chain = chain.then(s); });
+  chain.then(function () {
+    S.dirty = false;
+    S.lastPub = new Date().toISOString();
+    S.lastIcon = ini;
+    S.lastManifestName = (m.nombre || "") + "|" + (m.nombreCorto || "");
+    persist();
+    publishing = false;
+    render();
+    toast(P("pub_done"));
+    var el = document.getElementById("pub-msg");
+    if (el) { el.className = "msg ok"; el.textContent = P("pub_done"); }
+  }).catch(function (e) {
+    publishing = false;
+    var txt = ghError(e && e.status);
+    toast(txt);
+    var el = document.getElementById("pub-msg");
+    if (el) { el.className = "msg err"; el.textContent = txt; }
+  });
+}
+
+/* ---------- eventos ---------- */
+function afterRender() {
+  var search = document.getElementById("c-search");
+  if (search) search.addEventListener("input", function () { clientSearch = this.value; document.getElementById("c-list").innerHTML = clientListHtml(); });
+  var file = document.getElementById("restore-file");
+  if (file) file.addEventListener("change", restoreFromFile);
+}
+
+document.addEventListener("click", function (e) {
+  var t = e.target.closest("[data-plang],[data-tab],[data-act]");
+  if (!t) return;
+  if (t.hasAttribute("data-plang")) { lang = t.getAttribute("data-plang"); S.lang = lang; persist(); render(); return; }
+  if (t.hasAttribute("data-tab")) { S.tab = t.getAttribute("data-tab"); editingClient = null; persist(); render(); window.scrollTo(0, 0); return; }
+  var act = t.getAttribute("data-act");
+  var id = t.getAttribute("data-id");
+  var r;
+  switch (act) {
+    case "publish": publish(); break;
+    case "paste": {
+      var txt = document.getElementById("paste-box").value;
+      var b = parseMessage(txt);
+      var el = document.getElementById("paste-msg");
+      if (!b) { el.className = "msg err"; el.textContent = P("paste_err"); break; }
+      b.tel = ""; b.nota = "";
+      addBooking(b, "paste-msg");
+      break;
+    }
+    case "add-booking": {
+      var fecha = document.getElementById("m-date").value;
+      var nombre = document.getElementById("m-name").value.trim();
+      var bloque = document.getElementById("m-slot").value;
+      var el2 = document.getElementById("manual-msg");
+      if (!fecha || !nombre || !bloque) { el2.className = "msg err"; el2.textContent = P("need_date_name"); break; }
+      var sv = document.getElementById("m-svc").value.split("|");
+      addBooking({ fecha: fecha, bloque: bloque, cat: sv[0], svc: sv[1] || "", nombre: nombre, tel: document.getElementById("m-tel").value.trim(), nota: document.getElementById("m-note").value.trim() }, "manual-msg");
+      break;
+    }
+    case "confirm":
+      r = findBooking(id); if (!r) break;
+      var other = S.reservas.some(function (o) { return o.id !== r.id && o.estado === "confirmed" && o.fecha === r.fecha && o.bloque === r.bloque; });
+      if (other && !window.confirm(P("conflict_taken"))) break;
+      if (isBlocked(r.fecha, r.bloque) && !window.confirm(P("conflict_blocked"))) break;
+      r.estado = "confirmed"; changed(); render(); break;
+    case "cancel": r = findBooking(id); if (r) { var was = r.estado; r.estado = "cancelled"; if (was === "confirmed") changed(); else persist(); render(); } break;
+    case "reopen": r = findBooking(id); if (r) { r.estado = "pending"; persist(); render(); } break;
+    case "delete":
+      r = findBooking(id);
+      if (r && window.confirm(P("del_q"))) {
+        var wasC = r.estado === "confirmed";
+        S.reservas = S.reservas.filter(function (o) { return o.id !== id; });
+        if (wasC) changed(); else persist();
+        render();
+      }
+      break;
+    case "toggle-past": showPast = !showPast; render(); break;
+    case "block": {
+      var d = document.getElementById("b-date").value;
+      var all = document.getElementById("b-all").checked;
+      var picks = Array.prototype.map.call(document.querySelectorAll("[data-bslot]:checked"), function (x) { return x.getAttribute("data-bslot"); });
+      var bm = document.getElementById("block-msg");
+      if (!d || (!all && !picks.length)) { bm.className = "msg err"; bm.textContent = P("block_need"); break; }
+      var cur = S.cfg.bloqueos[d] || [];
+      S.cfg.bloqueos[d] = all ? ["all"] : (cur.indexOf("all") >= 0 ? cur : cur.concat(picks.filter(function (p) { return cur.indexOf(p) < 0; })));
+      var why = document.getElementById("b-reason").value.trim();
+      if (!S.motivos) S.motivos = {};
+      if (why) S.motivos[d] = why;
+      changed(); render(); break;
+    }
+    case "unblock": { var dd = t.getAttribute("data-date"); delete S.cfg.bloqueos[dd]; if (S.motivos) delete S.motivos[dd]; changed(); render(); break; }
+    case "svc-add": S.cfg.servicios[t.getAttribute("data-cat")].push({ nombre: { es: "", en: "", pt: "" }, precio: "", duracion: "" }); changed(); render(); break;
+    case "svc-del": S.cfg.servicios[t.getAttribute("data-cat")].splice(+t.getAttribute("data-i"), 1); changed(); render(); break;
+    case "svc-up": {
+      var lst = S.cfg.servicios[t.getAttribute("data-cat")], i = +t.getAttribute("data-i");
+      var tmp = lst[i - 1]; lst[i - 1] = lst[i]; lst[i] = tmp; changed(); render(); break;
+    }
+    case "cl-new": editingClient = "new"; render(); break;
+    case "cl-edit": editingClient = id; render(); window.scrollTo(0, 0); break;
+    case "cl-close": editingClient = null; render(); break;
+    case "cl-save": {
+      var obj = { nombre: document.getElementById("c-name").value.trim(), tel: document.getElementById("c-tel").value.trim(), alergias: document.getElementById("c-all").value.trim(), objetivos: document.getElementById("c-goals").value.trim(), notas: document.getElementById("c-notes").value.trim() };
+      if (!obj.nombre) break;
+      if (editingClient === "new") { obj.id = uid(); S.clientas.push(obj); }
+      else { var c = findClient(editingClient); if (c) for (var k in obj) c[k] = obj[k]; }
+      editingClient = null; persist(); render(); toast(P("saved")); break;
+    }
+    case "cl-del": if (window.confirm(P("cl_del_q"))) { S.clientas = S.clientas.filter(function (c2) { return c2.id !== id; }); persist(); render(); } break;
+    case "gh-save": case "gh-test": {
+      S.gh = { owner: document.getElementById("g-owner").value.trim(), repo: document.getElementById("g-repo").value.trim(), branch: document.getElementById("g-branch").value.trim() || "main", token: document.getElementById("g-token").value.trim() };
+      persist();
+      var gm = document.getElementById("gh-msg");
+      if (act === "gh-save") { gm.className = "msg ok"; gm.textContent = P("saved"); }
+      if (!ghReady()) { gm.className = "msg err"; gm.textContent = P("gh_missing"); break; }
+      if (act === "gh-test") {
+        gm.className = "msg"; gm.textContent = "…";
+        ghFetch("", { cache: "no-store" }).then(function (res) {
+          if (!res.ok) throw { status: res.status };
+          return res.json();
+        }).then(function (j) {
+          if (j.permissions && j.permissions.push === false) throw { status: 403 };
+          gm.className = "msg ok"; gm.textContent = P("gh_ok");
+        }).catch(function (er) { gm.className = "msg err"; gm.textContent = ghError(er && er.status); });
+      }
+      break;
+    }
+    case "sync":
+      if (!window.confirm(P("sync_q"))) break;
+      fetch("datos.json?v=" + Date.now(), { cache: "no-store" }).then(function (res) { if (!res.ok) throw { status: res.status }; return res.json(); })
+        .then(function (d2) { S.cfg = mergeCfg(d2); S.dirty = false; persist(); render(); toast(P("sync_ok")); })
+        .catch(function (er) { toast(ghError(er && er.status)); });
+      break;
+    case "backup": {
+      var copy = clone(S); delete copy.gh;
+      copy.tipo = "copia-panel";
+      var blob = new Blob([JSON.stringify(copy, null, 2)], { type: "application/json" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "copia-panel-" + todayKey() + ".json";
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      break;
+    }
+    case "restore": document.getElementById("restore-file").click(); break;
+  }
+});
+
+function restoreFromFile() {
+  var f = this.files && this.files[0];
+  if (!f) return;
+  var reader = new FileReader();
+  reader.onload = function () {
+    try {
+      var d = JSON.parse(reader.result);
+      if (d.tipo !== "copia-panel" || !d.cfg) throw new Error("x");
+      if (!window.confirm(P("restore_q"))) return;
+      var gh = S.gh;
+      S = normalize(d);
+      S.gh = gh;
+      S.dirty = true;
+      persist(); render(); toast(P("restore_ok"));
+    } catch (e) { toast(P("restore_err")); }
+  };
+  reader.readAsText(f);
+}
+
+/* Campos de texto: se guardan mientras escribes, sin redibujar. */
+document.addEventListener("input", function (e) {
+  var t = e.target;
+  if (t.hasAttribute("data-path")) {
+    setPath(S.cfg, t.getAttribute("data-path"), t.value);
+    if (t.getAttribute("data-path") === "marca.iniciales" || t.getAttribute("data-path").indexOf("marca.nombre") === 0) renderHeader();
+    changed();
+  }
+});
+document.addEventListener("change", function (e) {
+  var t = e.target;
+  if (t.hasAttribute("data-day")) {
+    var d = +t.getAttribute("data-day"), dias = S.cfg.horario.dias;
+    if (t.checked && dias.indexOf(d) < 0) dias.push(d);
+    if (!t.checked) S.cfg.horario.dias = dias.filter(function (x) { return x !== d; });
+    S.cfg.horario.dias.sort(); changed();
+  } else if (t.hasAttribute("data-offer")) {
+    var id = t.getAttribute("data-offer"), bl = S.cfg.horario.bloques;
+    if (t.checked && bl.indexOf(id) < 0) bl.push(id);
+    if (!t.checked) S.cfg.horario.bloques = bl.filter(function (x) { return x !== id; });
+    S.cfg.horario.bloques = SLOTS.map(function (s) { return s.id; }).filter(function (x) { return S.cfg.horario.bloques.indexOf(x) >= 0; });
+    changed();
+  } else if (t.hasAttribute("data-plang-on")) {
+    var l = t.getAttribute("data-plang-on"), m = S.cfg.marca;
+    var list = (m.idiomas || []).slice();
+    if (t.checked && list.indexOf(l) < 0) list.push(l);
+    if (!t.checked) list = list.filter(function (x) { return x !== l; });
+    if (!list.length) { t.checked = true; return; }
+    m.idiomas = PLANGS.filter(function (x) { return list.indexOf(x) >= 0; });
+    if (m.idiomas.indexOf(m.idiomaInicial) < 0) m.idiomaInicial = m.idiomas[0];
+    changed(); render();
+  } else if (t.id === "first-lang") {
+    S.cfg.marca.idiomaInicial = t.value; changed();
+  }
+});
+
+/* ---------- arranque ---------- */
+function normalize(d) {
+  return {
+    v: 1,
+    cfg: mergeCfg(d && d.cfg),
+    motivos: (d && d.motivos) || {},
+    reservas: (d && d.reservas) || [],
+    clientas: (d && d.clientas) || [],
+    gh: (d && d.gh) || {},
+    dirty: !!(d && d.dirty),
+    lastPub: (d && d.lastPub) || "",
+    lastIcon: (d && d.lastIcon) || "",
+    lastManifestName: (d && d.lastManifestName) || "",
+    lang: (d && d.lang) || "",
+    tab: (d && d.tab) || "agenda"
+  };
+}
+(function start() {
+  var saved = null;
+  try { saved = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+  function go() {
+    lang = S.lang || S.cfg.marca.idiomaInicial || "es";
+    if (PLANGS.indexOf(lang) < 0) lang = "es";
+    render();
+  }
+  if (saved) { S = normalize(saved); go(); return; }
+  S = normalize(null);
+  fetch("datos.json?v=" + Date.now(), { cache: "no-store" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (d) {
+        S.cfg = mergeCfg(d);
+        S.lastIcon = (d.marca && d.marca.iniciales) || "";
+        S.lastManifestName = ((d.marca && d.marca.nombre) || "") + "|" + ((d.marca && d.marca.nombreCorto) || "");
+      }
+      persist(); go();
+    })
+    .catch(function () { go(); });
+})();
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+}

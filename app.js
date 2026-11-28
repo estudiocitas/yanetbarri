@@ -1,0 +1,668 @@
+/* Página de clientas. Lee datos.json (lo publica la profesional desde
+   su panel) y muestra servicios, horarios, bloqueos y horas ocupadas.
+   Funciona sin servidor propio: todo es estático y gratis. */
+"use strict";
+
+var LANGS = ["es", "en", "pt"];
+var DEFAULT_DATA = {
+  marca: { nombre: "", nombreCorto: "", iniciales: "", instagram: "", idiomas: ["es", "en", "pt"], idiomaInicial: "es", roles: {}, frase: {} },
+  contacto: { whatsapp: "", lugar: {}, pago: {}, deposito: {} },
+  servicios: { manicura: [], entrenamiento: [] },
+  horario: { dias: [1, 2, 3, 4, 5, 6], bloques: ["08-10", "10-12", "12-14", "14-16", "16-18", "18-20"] },
+  bloqueos: {},
+  ocupados: {}
+};
+var DATA = DEFAULT_DATA;
+var lang = "es";
+
+/* ---------- Guardado local (puede fallar en algunos navegadores) ---------- */
+var SITE = location.pathname.replace(/index\.html$/, "");
+function store(key, val) { try { localStorage.setItem(key + ":" + SITE, JSON.stringify(val)); } catch (e) {} }
+function load(key) { try { var v = localStorage.getItem(key + ":" + SITE); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+
+function esc(t) {
+  return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function marca() { return DATA.marca || DEFAULT_DATA.marca; }
+function shortName() { return marca().nombreCorto || marca().nombre || ""; }
+function T(key) {
+  var v = (I18N[lang] && I18N[lang][key]) || I18N.es[key] || key;
+  if (typeof v !== "string") return v;
+  return v.replace(/\{n\}/g, shortName()).replace(/\{full\}/g, marca().nombre || shortName());
+}
+/* Texto escrito por la profesional en varios idiomas: usa el idioma
+   actual y, si está vacío, el primero que tenga algo. */
+function tx(obj) {
+  if (!obj) return "";
+  if (typeof obj === "string") return obj;
+  if (obj[lang]) return obj[lang];
+  for (var i = 0; i < LANGS.length; i++) if (obj[LANGS[i]]) return obj[LANGS[i]];
+  return "";
+}
+function activeLangs() {
+  var list = (marca().idiomas || []).filter(function (l) { return LANGS.indexOf(l) >= 0; });
+  return list.length ? list : ["es"];
+}
+
+/* ---------- Marca: nombre, iniciales, Instagram ---------- */
+function applyBrand() {
+  var m = marca();
+  var name = m.nombre || "";
+  var ini = m.iniciales || name.split(/\s+/).map(function (w) { return w.charAt(0); }).join("").slice(0, 2).toUpperCase();
+  document.getElementById("brand-name").textContent = name;
+  document.getElementById("hero-name").textContent = name;
+  document.getElementById("brand-mono").textContent = ini;
+  document.getElementById("hero-mono").textContent = ini;
+  document.title = name + " — " + T("brand_sub");
+  var ig = (m.instagram || "").replace(/^@/, "").trim();
+  var heroIg = document.getElementById("hero-ig");
+  var footIg = document.getElementById("foot-ig");
+  if (ig) {
+    var url = "https://www.instagram.com/" + encodeURIComponent(ig);
+    heroIg.href = url; footIg.href = url;
+    document.getElementById("hero-ig-txt").textContent = "@" + ig;
+    footIg.textContent = "Instagram · @" + ig;
+    heroIg.hidden = false; footIg.hidden = false;
+  } else {
+    heroIg.hidden = true; footIg.hidden = true;
+  }
+}
+
+function renderLangButtons() {
+  var wrap = document.getElementById("lang-toggle");
+  var list = activeLangs();
+  var html = "";
+  for (var i = 0; i < list.length; i++) {
+    html += '<button type="button" data-lang="' + list[i] + '" aria-pressed="' + (list[i] === lang ? "true" : "false") + '" title="' + esc(I18N[list[i]].lang_name) + '">' + list[i].toUpperCase() + "</button>";
+  }
+  wrap.innerHTML = html;
+  wrap.hidden = list.length < 2;
+  var btns = wrap.querySelectorAll("button");
+  for (var b = 0; b < btns.length; b++) {
+    btns[b].addEventListener("click", function () {
+      var l = this.getAttribute("data-lang");
+      if (l !== lang) { lang = l; store("idioma", lang); renderAll(); }
+    });
+  }
+}
+
+function applyI18n() {
+  document.documentElement.lang = lang === "pt" ? "pt-BR" : lang;
+  var nodes = document.querySelectorAll("[data-i18n]");
+  for (var i = 0; i < nodes.length; i++) nodes[i].textContent = T(nodes[i].getAttribute("data-i18n"));
+  var phs = document.querySelectorAll("[data-i18n-ph]");
+  for (var j = 0; j < phs.length; j++) phs[j].setAttribute("placeholder", T(phs[j].getAttribute("data-i18n-ph")));
+  var roles = tx(marca().roles);
+  var frase = tx(marca().frase);
+  if (roles) document.querySelector(".hero .roles").textContent = roles;
+  if (frase) document.querySelector(".hero .tagline").textContent = frase;
+}
+
+/* ---------- Navegación ---------- */
+var navStack = ["home"];
+function showView(name) {
+  var views = document.querySelectorAll(".view");
+  for (var i = 0; i < views.length; i++) views[i].classList.remove("active");
+  document.getElementById("view-" + name).classList.add("active");
+  document.getElementById("backbar").classList.toggle("show", navStack.length > 1);
+  window.scrollTo({ top: 0, behavior: "auto" });
+}
+function goTo(name) {
+  if (navStack[navStack.length - 1] !== name) navStack.push(name);
+  showView(name);
+  if (name === "mapa") centerSelectedChip();
+}
+function goBack() {
+  if (navStack.length > 1) navStack.pop();
+  showView(navStack[navStack.length - 1]);
+}
+document.getElementById("back-btn").addEventListener("click", goBack);
+var gotoBtns = document.querySelectorAll("[data-goto]");
+for (var g = 0; g < gotoBtns.length; g++) {
+  gotoBtns[g].addEventListener("click", function () { goTo(this.getAttribute("data-goto")); });
+}
+
+/* ---------- Semana ---------- */
+function renderWeekDots() {
+  var labels = I18N[lang].dows;
+  var done = [true, false, true, true, false, false, false];
+  var todayIdx = 3;
+  var html = "";
+  for (var i = 0; i < 7; i++) {
+    html += '<span class="wdot' + (done[i] ? " done" : "") + (i === todayIdx ? " today-dot" : "") + '"><i>' +
+      (done[i] ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg>' : "") +
+      "</i>" + labels[i] + "</span>";
+  }
+  document.getElementById("week-dots").innerHTML = html;
+}
+
+/* ---------- Servicios ---------- */
+function servList(cat) { return (DATA.servicios && DATA.servicios[cat]) || []; }
+function renderServices(elId, cat, tbcCount, tbcId) {
+  var list = servList(cat);
+  var html = "";
+  if (list.length) {
+    for (var i = 0; i < list.length; i++) {
+      var sv = list[i];
+      var meta = [sv.duracion, tx(sv.detalle)].filter(Boolean).join(" · ");
+      html += '<div class="svc-row"><span class="sname">' + esc(tx(sv.nombre) || T("svc_tbc_name")) + "</span>" +
+        '<span class="sprice">' + esc(sv.precio || T("price_tbc")) + "</span>" +
+        (meta ? '<span class="smeta">' + esc(meta) + "</span>" : "") + "</div>";
+    }
+  } else {
+    for (var k = 0; k < tbcCount; k++) {
+      html += '<div class="svc-row"><span class="sname">' + T("svc_tbc_name") + '</span><span class="sprice">' + T("price_tbc") +
+        '</span><span class="smeta">' + T("svc_tbc_meta") + "</span></div>";
+    }
+  }
+  document.getElementById(elId).innerHTML = html;
+  document.getElementById(tbcId).hidden = list.length > 0;
+}
+
+/* ---------- Mapa muscular ---------- */
+var BM_VIEWBOX = { front: "0 0 35 93", back: "37 0 35 93" };
+var BM_LABEL_BOX = { front: "-37 -4 106 101", back: "-2 -4 106 101" };
+var BM_CENTER = { front: 15.8, back: 52.5 };
+var BM_LABEL_ANCHOR = {
+  front: { trapecio: "neck-right", hombros: "shoulder-side-left", pecho: "chest-lower-right", biceps: "biceps-left", antebrazos: "forearm-right", abdomen: "abs-upper-left", aductores: "adductors-right", cuadriceps: "quads-left" },
+  back: { trapecio: "traps-upper-right", hombros: "deltoid-rear-left", triceps: "triceps-long-right", espalda: "lats-mid-left", lumbares: "lower-back-erectors-right", antebrazos: "forearm-extensors-left", gluteos: "gluteus-maximus-right", isquiotibiales: "hamstrings-medial-left", gemelos: "calves-gastroc-medial-right" }
+};
+var REGION_GROUP = {};
+(function () {
+  for (var gid in MUSCLES) {
+    var regs = MUSCLES[gid].regions;
+    for (var r = 0; r < regs.length; r++) REGION_GROUP[regs[r]] = gid;
+  }
+})();
+var tapGroup = null;
+function mName(id) { return MUSCLES[id][lang] || MUSCLES[id].es; }
+function mShort(id) { var m = MUSCLES[id]; return (m.short && (m.short[lang] || m.short.es)) || mName(id); }
+
+function regionRole(regionId, ex) {
+  var gr = REGION_GROUP[regionId];
+  if (!gr) return "";
+  if (ex.primary.indexOf(gr) >= 0) return "primary";
+  if (ex.secondary.indexOf(gr) >= 0) return "secondary";
+  return "";
+}
+
+function buildLabels(view, ex) {
+  var anchors = BM_LABEL_ANCHOR[view];
+  var center = BM_CENTER[view];
+  var items = [];
+  function collect(list, cls) {
+    for (var i = 0; i < list.length; i++) {
+      var id = list[i];
+      var rid = anchors[id];
+      if (rid && BM_ANCH[rid]) items.push({ id: id, cls: cls, ax: BM_ANCH[rid][0], ay: BM_ANCH[rid][1], side: BM_ANCH[rid][0] < center ? "L" : "R" });
+    }
+  }
+  collect(ex.primary, "p");
+  collect(ex.secondary, "s");
+  var leftEdge = view === "front" ? -2.5 : 34;
+  var rightEdge = view === "front" ? 34 : 71;
+  var out = "";
+  var sides = ["L", "R"];
+  for (var s = 0; s < sides.length; s++) {
+    var group = [];
+    for (var k0 = 0; k0 < items.length; k0++) if (items[k0].side === sides[s]) group.push(items[k0]);
+    group.sort(function (a, b) { return a.ay - b.ay; });
+    var prevY = -2;
+    for (var k = 0; k < group.length; k++) {
+      var it = group[k];
+      var y = Math.max(it.ay, prevY + 6.4);
+      prevY = y;
+      var name = esc(mShort(it.id));
+      var edge = sides[s] === "L" ? leftEdge : rightEdge;
+      out += '<path class="lbl-line" d="M' + edge + "," + y + " L" + it.ax + "," + it.ay + '"/>' +
+        '<circle class="lbl-dot" cx="' + it.ax + '" cy="' + it.ay + '" r="0.85"/>' +
+        '<text class="lbl ' + it.cls + '" x="' + (sides[s] === "L" ? leftEdge - 2.5 : rightEdge + 2.5) + '" y="' + (y + 1.5) + '" text-anchor="' + (sides[s] === "L" ? "end" : "start") + '">' + name + "</text>";
+    }
+  }
+  return out;
+}
+
+function buildBody(view, ex, withLabels) {
+  var list = BM_PATHS[view];
+  var s = '<svg viewBox="' + (withLabels ? BM_LABEL_BOX[view] : BM_VIEWBOX[view]) + '" role="img" aria-hidden="true">';
+  for (var i = 0; i < list.length; i++) {
+    var rid = list[i][0];
+    var role = regionRole(rid, ex);
+    var cls = "bm-region" + (role ? " " + role : "");
+    var grp = REGION_GROUP[rid];
+    var tap = withLabels && grp;
+    if (tap) cls += " tap" + (grp === tapGroup ? " selected" : "");
+    s += '<path class="' + cls + '" d="' + list[i][1] + '"' + (tap ? ' data-group="' + grp + '"' : "") + "/>";
+  }
+  if (withLabels) s += buildLabels(view, ex);
+  return s + "</svg>";
+}
+
+function buildPose(ex) {
+  var tpl = POSES[ex.id];
+  if (!tpl) return "";
+  function cls(id, fill) {
+    if (ex.primary.indexOf(id) >= 0) return fill ? "pmf-p" : "pm-p";
+    if (ex.secondary.indexOf(id) >= 0) return fill ? "pmf-s" : "pm-s";
+    return "";
+  }
+  var out = tpl.replace(/\{\{s:(\w+)\}\}/g, function (_, id) { return cls(id, false); });
+  out = out.replace(/\{\{f:(\w+)\}\}/g, function (_, id) { return cls(id, true); });
+  return '<svg viewBox="0 0 200 150" role="img" aria-hidden="true">' + out + "</svg>";
+}
+
+function legendHtml(ex) {
+  var leg = "<h4>" + T("primary_lbl") + "</h4><ul>";
+  for (var p = 0; p < ex.primary.length; p++) leg += '<li><span class="dot p"></span>' + esc(mName(ex.primary[p])) + "</li>";
+  leg += "</ul><h4>" + T("secondary_lbl") + "</h4><ul>";
+  for (var s2 = 0; s2 < ex.secondary.length; s2++) leg += '<li><span class="dot s"></span>' + esc(mName(ex.secondary[s2])) + "</li>";
+  return leg + "</ul>";
+}
+function repsText(ex) {
+  return ex.reps + " " + (ex.timed ? T("seconds_word") : T("reps_word")) + (ex.perSide ? " " + T("per_side") : "");
+}
+
+var setState = {};
+function renderExList() {
+  var html = '<div class="wod-table"><div class="wod-head"><span>' + T("th_exercise") + "</span><span>" + T("th_sets_reps") + "</span><span>" + T("th_target") + "</span></div>";
+  for (var i = 0; i < EXERCISES.length; i++) {
+    var ex = EXERCISES[i];
+    var names = "";
+    for (var p = 0; p < ex.primary.length; p++) names += '<li class="p">' + esc(mName(ex.primary[p])) + "</li>";
+    for (var s2 = 0; s2 < ex.secondary.length; s2++) names += "<li>" + esc(mName(ex.secondary[s2])) + "</li>";
+    html += '<div class="wod-row" data-ex="' + ex.id + '" role="button" tabindex="0" aria-label="' + esc(ex.name[lang]) + '">' +
+      '<div class="wod-ex"><span class="num">' + (i + 1) + '</span><span class="wod-pose">' + buildPose(ex) + '</span><span class="wod-name">' + esc(ex.name[lang]) + "</span></div>" +
+      '<div class="wod-sets"><strong>' + ex.sets + " " + T("sets_word") + "</strong><span>" + repsText(ex) + "</span></div>" +
+      '<div class="wod-target"><span class="wod-mini">' + buildBody(ex.mapView, ex, false) + '</span><ul class="wod-names">' + names + "</ul></div></div>";
+  }
+  document.getElementById("ex-list").innerHTML = html + "</div>";
+  var rows = document.querySelectorAll(".wod-row");
+  for (var r = 0; r < rows.length; r++) {
+    rows[r].addEventListener("click", function () { openExercise(this.getAttribute("data-ex")); });
+    rows[r].addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openExercise(this.getAttribute("data-ex")); }
+    });
+  }
+}
+
+var currentEx = null;
+function exById(id) { for (var i = 0; i < EXERCISES.length; i++) if (EXERCISES[i].id === id) return EXERCISES[i]; return null; }
+function fillExercise(ex) {
+  document.getElementById("ex-title").textContent = ex.name[lang];
+  document.getElementById("ex-equip").textContent = ex.equip[lang];
+  document.getElementById("ex-pose").innerHTML = buildPose(ex);
+  document.getElementById("map-front").innerHTML = buildBody("front", ex, false);
+  document.getElementById("map-back").innerHTML = buildBody("back", ex, false);
+  document.getElementById("ex-legend").innerHTML = legendHtml(ex);
+  var tech = "";
+  for (var t2 = 0; t2 < ex.tech[lang].length; t2++) tech += "<li>" + esc(ex.tech[lang][t2]) + "</li>";
+  document.getElementById("ex-tech").innerHTML = tech;
+  if (!setState[ex.id]) {
+    setState[ex.id] = [];
+    for (var s3 = 0; s3 < ex.sets; s3++) setState[ex.id].push({ done: false, reps: ex.reps, weight: "", rir: ex.rir });
+  }
+  renderSets(ex);
+}
+function openExercise(id, note) {
+  var ex = exById(id);
+  if (!ex) return;
+  currentEx = ex;
+  fillExercise(ex);
+  document.getElementById("ex-load-note").textContent = T(note || "load_note");
+  goTo("ejercicio");
+}
+
+function renderSets(ex) {
+  var rows = setState[ex.id];
+  var html = "";
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    html += '<tr class="' + (r.done ? "done" : "") + '"><td><strong>' + (i + 1) + "</strong></td>" +
+      '<td><input type="number" min="0" inputmode="numeric" data-set="' + i + '" data-field="reps" value="' + esc(r.reps) + '" aria-label="' + T("th_reps") + '"></td>' +
+      '<td><input type="number" min="0" step="0.5" inputmode="decimal" data-set="' + i + '" data-field="weight" value="' + esc(r.weight) + '" placeholder="—" aria-label="' + T("th_weight") + '"></td>' +
+      '<td><input type="number" min="0" max="10" inputmode="numeric" data-set="' + i + '" data-field="rir" value="' + esc(r.rir) + '" aria-label="RIR"></td>' +
+      '<td><button type="button" class="set-done-btn" data-setbtn="' + i + '" aria-pressed="' + (r.done ? "true" : "false") + '">' + (r.done ? T("set_done") : T("set_mark")) + "</button></td></tr>";
+  }
+  var body = document.getElementById("sets-body");
+  body.innerHTML = html;
+  var inputs = body.querySelectorAll("input");
+  for (var a = 0; a < inputs.length; a++) {
+    inputs[a].addEventListener("change", function () {
+      setState[ex.id][parseInt(this.getAttribute("data-set"), 10)][this.getAttribute("data-field")] = this.value;
+    });
+  }
+  var btns = body.querySelectorAll("[data-setbtn]");
+  for (var b = 0; b < btns.length; b++) {
+    btns[b].addEventListener("click", function () {
+      var idx = parseInt(this.getAttribute("data-setbtn"), 10);
+      setState[ex.id][idx].done = !setState[ex.id][idx].done;
+      renderSets(ex);
+    });
+  }
+}
+
+var mapExId = EXERCISES[0].id;
+function centerSelectedChip() {
+  var wrap = document.getElementById("map-chips");
+  var sel = wrap.querySelector('[aria-pressed="true"]');
+  if (sel && wrap.clientWidth) wrap.scrollLeft = Math.max(0, sel.offsetLeft - (wrap.clientWidth - sel.offsetWidth) / 2);
+}
+function renderMuscleMap() {
+  var ex = exById(mapExId) || EXERCISES[0];
+  mapExId = ex.id;
+  var chips = "";
+  for (var c = 0; c < EXERCISES.length; c++) {
+    chips += '<button type="button" class="chip" data-mex="' + EXERCISES[c].id + '" aria-pressed="' + (EXERCISES[c].id === ex.id ? "true" : "false") + '">' + esc(EXERCISES[c].name[lang]) + "</button>";
+  }
+  var chipWrap = document.getElementById("map-chips");
+  chipWrap.innerHTML = chips;
+  var chipBtns = chipWrap.querySelectorAll(".chip");
+  for (var b = 0; b < chipBtns.length; b++) {
+    chipBtns[b].addEventListener("click", function () { mapExId = this.getAttribute("data-mex"); renderMuscleMap(); });
+  }
+  centerSelectedChip();
+  document.getElementById("map-ex-name").textContent = ex.name[lang];
+  document.getElementById("map-pose").innerHTML = buildPose(ex);
+  document.getElementById("map-front-big").innerHTML = buildBody("front", ex, true);
+  document.getElementById("map-back-big").innerHTML = buildBody("back", ex, true);
+  var tapPaths = document.querySelectorAll("#view-mapa [data-group]");
+  for (var tp = 0; tp < tapPaths.length; tp++) {
+    tapPaths[tp].addEventListener("click", function () {
+      var gr = this.getAttribute("data-group");
+      tapGroup = tapGroup === gr ? null : gr;
+      renderMuscleMap();
+    });
+  }
+  document.getElementById("map-legend").innerHTML = legendHtml(ex);
+  renderTapPanel();
+}
+function renderTapPanel() {
+  var panel = document.getElementById("map-tap-panel");
+  if (!tapGroup || !MUSCLES[tapGroup]) { panel.innerHTML = "<p>" + T("map_tap_hint") + "</p>"; return; }
+  var btns = "";
+  for (var i = 0; i < EXERCISES.length; i++) {
+    var ex = EXERCISES[i];
+    var role = ex.primary.indexOf(tapGroup) >= 0 ? "p" : ex.secondary.indexOf(tapGroup) >= 0 ? "s" : "";
+    if (!role) continue;
+    btns += '<button type="button" class="chip" data-tap-ex="' + ex.id + '">' + esc(ex.name[lang]) + " · " + T(role === "p" ? "primary_lbl" : "secondary_lbl") + "</button>";
+  }
+  panel.innerHTML = "<h4>" + esc(mName(tapGroup)) + "</h4>" + (btns ? '<div class="tap-ex">' + btns + "</div>" : "<p>" + T("map_tap_none") + "</p>");
+  var exBtns = panel.querySelectorAll("[data-tap-ex]");
+  for (var b = 0; b < exBtns.length; b++) {
+    exBtns[b].addEventListener("click", function () { openExercise(this.getAttribute("data-tap-ex")); });
+  }
+}
+document.getElementById("map-open-ex").addEventListener("click", function () { openExercise(mapExId); });
+document.getElementById("express-btn").addEventListener("click", function () { openExercise(EXERCISES[0].id, "express_note"); });
+
+/* ---------- Nutrición ---------- */
+function renderNutrition() {
+  var html = "";
+  for (var i = 0; i < MACROS.length; i++) {
+    html += '<div class="macro"><div class="mv">' + MACROS[i].v + '</div><div class="ml">' + esc(MACROS[i].l[lang]) + "</div>" +
+      '<div class="bar' + (MACROS[i].green ? " green" : "") + '"><i style="width:' + MACROS[i].pct + '%"></i></div></div>';
+  }
+  document.getElementById("macro-grid").innerHTML = html;
+  var mh = "";
+  for (var j = 0; j < MEALS.length; j++) {
+    mh += '<div class="meal-row"><span><span class="mn">' + esc(MEALS[j].n[lang]) + '</span><br><span class="md">' + esc(MEALS[j].d[lang]) + '</span></span><span class="mk">' + MEALS[j].k + "</span></div>";
+  }
+  document.getElementById("meal-list").innerHTML = mh;
+}
+
+/* ---------- Portafolio ---------- */
+function renderPortfolio() {
+  var cam = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15.5" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4.5 18.5l4.7-4.2 3.3 2.8 3-2.5 4 3.4"/></svg>';
+  var html = "";
+  for (var i = 1; i <= 6; i++) html += '<div class="pf-tile"><div>' + cam + '<span class="pt">' + T("design_lbl") + " " + i + '</span><span class="ps">' + T("photo_tbc") + "</span></div></div>";
+  document.getElementById("pf-nails").innerHTML = html;
+  var ba = "";
+  for (var c = 1; c <= 2; c++) {
+    var tile = '<div class="pf-tile" style="aspect-ratio:1"><div>' + cam + '<span class="pt">' + T("client_lbl") + " " + c + '</span><span class="ps">' + T("photo_tbc") + "</span></div></div>";
+    ba += '<div class="ba-pair"><div><span class="ba-tag">' + T("before") + "</span>" + tile + '</div><div><span class="ba-tag after">' + T("after") + "</span>" + tile + "</div></div>";
+  }
+  document.getElementById("pf-ba").innerHTML = ba;
+}
+
+/* ---------- Reservas ---------- */
+var today = new Date(); today.setHours(0, 0, 0, 0);
+var calCursor = new Date(today.getFullYear(), today.getMonth(), 1);
+var selectedDate = null;
+var selectedSlot = null;
+
+function pad2(n) { return (n < 10 ? "0" : "") + n; }
+function dateKey(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+function slotById(id) { for (var i = 0; i < SLOTS.length; i++) if (SLOTS[i].id === id) return SLOTS[i]; return null; }
+function offeredSlots() {
+  var ids = (DATA.horario && DATA.horario.bloques) || [];
+  return SLOTS.filter(function (s) { return ids.indexOf(s.id) >= 0; });
+}
+function workDay(d) {
+  var dias = (DATA.horario && DATA.horario.dias) || [];
+  return dias.indexOf(d.getDay()) >= 0;
+}
+/* Estado de un bloque: "" libre, "blocked" no disponible, "taken" ocupado */
+function slotState(d, id) {
+  var key = dateKey(d);
+  var bl = (DATA.bloqueos && DATA.bloqueos[key]) || [];
+  if (bl.indexOf("all") >= 0 || bl.indexOf(id) >= 0) return "blocked";
+  var oc = (DATA.ocupados && DATA.ocupados[key]) || [];
+  if (oc.indexOf(id) >= 0) return "taken";
+  return "";
+}
+function dayOpen(d) {
+  if (d < today || !workDay(d)) return false;
+  var slots = offeredSlots();
+  for (var i = 0; i < slots.length; i++) if (!slotState(d, slots[i].id)) return true;
+  return false;
+}
+
+function renderServiceSelect() {
+  var sel = document.getElementById("book-service");
+  var prev = sel.value;
+  var nails = servList("manicura"), train = servList("entrenamiento");
+  var html = "";
+  if (nails.length || train.length) {
+    function group(label, cat, list, generic) {
+      var h = '<optgroup label="' + esc(T(label)) + '">';
+      if (!list.length) h += '<option value="' + generic + '">' + esc(T(generic === "nails" ? "opt_nails" : "opt_train")) + "</option>";
+      for (var i = 0; i < list.length; i++) {
+        var sv = list[i];
+        h += '<option value="' + cat + ":" + i + '">' + esc(tx(sv.nombre) || T("svc_tbc_name")) + (sv.precio ? " · " + esc(sv.precio) : "") + "</option>";
+      }
+      return h + "</optgroup>";
+    }
+    html += group("grp_nails", "manicura", nails, "nails");
+    html += group("grp_train", "entrenamiento", train, "training");
+    html += '<optgroup label="' + esc(T("grp_other")) + '"><option value="both">' + esc(T("opt_both")) + "</option></optgroup>";
+  } else {
+    html = '<option value="nails">' + esc(T("opt_nails")) + '</option><option value="training">' + esc(T("opt_train")) + '</option><option value="both">' + esc(T("opt_both")) + "</option>";
+  }
+  sel.innerHTML = html;
+  if (prev && sel.querySelector('option[value="' + prev + '"]')) sel.value = prev;
+}
+
+function renderSlots() {
+  var wrap = document.getElementById("slot-chips");
+  var slots = offeredSlots();
+  if (selectedSlot && selectedDate && slotState(selectedDate, selectedSlot)) selectedSlot = null;
+  var html = "";
+  for (var i = 0; i < slots.length; i++) {
+    var s = slots[i];
+    var st = selectedDate ? slotState(selectedDate, s.id) : "";
+    html += '<button type="button" class="chip' + (st === "taken" ? " taken" : "") + '" data-slot="' + s.id + '" aria-pressed="' + (selectedSlot === s.id ? "true" : "false") + '"' +
+      (st ? " disabled" : "") + ">" + esc(s[lang]) + (st === "blocked" ? " · " + T("slot_blocked") : st === "taken" ? " · " + T("slot_taken") : "") + "</button>";
+  }
+  wrap.innerHTML = html;
+  var chips = wrap.querySelectorAll(".chip");
+  for (var c = 0; c < chips.length; c++) {
+    chips[c].addEventListener("click", function () {
+      selectedSlot = this.getAttribute("data-slot");
+      var all = wrap.querySelectorAll(".chip");
+      for (var k = 0; k < all.length; k++) all[k].setAttribute("aria-pressed", all[k] === this ? "true" : "false");
+      updateMessage();
+    });
+  }
+}
+
+function renderCalendar() {
+  var y = calCursor.getFullYear(), m = calCursor.getMonth();
+  var mt = calCursor.toLocaleDateString(T("months_locale"), { month: "long", year: "numeric" });
+  document.getElementById("cal-title").textContent = mt.charAt(0).toUpperCase() + mt.slice(1);
+  var dows = I18N[lang].dows;
+  var dh = "";
+  for (var d = 0; d < 7; d++) dh += '<div class="cal-dow">' + dows[d] + "</div>";
+  document.getElementById("cal-dow").innerHTML = dh;
+  var startOffset = (new Date(y, m, 1).getDay() + 6) % 7;
+  var daysInMonth = new Date(y, m + 1, 0).getDate();
+  var html = "";
+  for (var e = 0; e < startOffset; e++) html += '<div class="cal-empty"></div>';
+  for (var day = 1; day <= daysInMonth; day++) {
+    var dt = new Date(y, m, day);
+    var open = dayOpen(dt);
+    var closedFuture = !open && dt >= today;
+    var isSel = selectedDate && dt.getTime() === selectedDate.getTime();
+    var isToday = dt.getTime() === today.getTime();
+    html += '<button type="button" class="cal-day' + (isSel ? " selected" : "") + (isToday ? " is-today" : "") + (closedFuture ? " blocked" : "") + '" data-day="' + day + '"' + (open ? "" : " disabled") + ">" + day + "</button>";
+  }
+  var grid = document.getElementById("cal-grid");
+  grid.innerHTML = html;
+  var btns = grid.querySelectorAll(".cal-day:not(:disabled)");
+  for (var b = 0; b < btns.length; b++) {
+    btns[b].addEventListener("click", function () {
+      selectedDate = new Date(y, m, parseInt(this.getAttribute("data-day"), 10));
+      renderCalendar(); renderSlots(); updateMessage();
+    });
+  }
+  if (selectedDate && !dayOpen(selectedDate)) { selectedDate = null; selectedSlot = null; }
+  document.getElementById("cal-prev").disabled = calCursor <= new Date(today.getFullYear(), today.getMonth(), 1);
+}
+document.getElementById("cal-prev").addEventListener("click", function () {
+  calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() - 1, 1); renderCalendar();
+});
+document.getElementById("cal-next").addEventListener("click", function () {
+  calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() + 1, 1); renderCalendar();
+});
+document.getElementById("book-service").addEventListener("change", updateMessage);
+document.getElementById("book-name").addEventListener("input", updateMessage);
+
+function waNumber() { return String((DATA.contacto && DATA.contacto.whatsapp) || "").replace(/\D/g, ""); }
+
+function updateMessage() {
+  var name = document.getElementById("book-name").value.trim();
+  var val = document.getElementById("book-service").value;
+  var box = document.getElementById("book-msg");
+  var wa = document.getElementById("wa-btn");
+  var num = waNumber();
+  document.getElementById("wa-tbc").hidden = !!num;
+  wa.hidden = !num;
+  if (!selectedDate || !selectedSlot || !name) {
+    box.value = T("msg_pick");
+    wa.setAttribute("aria-disabled", "true");
+    wa.classList.add("is-off");
+    wa.href = "#";
+    return;
+  }
+  var dateStr = selectedDate.toLocaleDateString(T("months_locale"), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  var svcWord, cat;
+  if (val.indexOf(":") > 0) {
+    var parts = val.split(":");
+    var sv = servList(parts[0])[parseInt(parts[1], 10)];
+    svcWord = '"' + (sv ? tx(sv.nombre) : "") + '"';
+    cat = parts[0] === "manicura" ? "nails" : "training";
+  } else {
+    cat = val;
+    svcWord = val === "nails" ? T("svc_word_nails") : val === "training" ? T("svc_word_train") : T("svc_word_both");
+  }
+  var slot = slotById(selectedSlot);
+  var code = "#R " + dateKey(selectedDate) + " " + selectedSlot + " " + cat;
+  box.value = T("msg_hello") + " " + name + ". " + T("msg_want") + " " + svcWord + " " + T("msg_on") + " " + dateStr + ", " +
+    T("msg_slot_in") + " " + (slot ? slot[lang] : "").replace(/\.$/, "") + ". " + T("msg_pending") + " " + T("msg_thanks") + "\n\n" + T("msg_code") + ": " + code;
+  if (num) {
+    wa.href = "https://wa.me/" + num + "?text=" + encodeURIComponent(box.value);
+    wa.removeAttribute("aria-disabled");
+    wa.classList.remove("is-off");
+  }
+}
+document.getElementById("wa-btn").addEventListener("click", function (e) {
+  if (this.getAttribute("aria-disabled") === "true") e.preventDefault();
+});
+
+document.getElementById("copy-btn").addEventListener("click", function () {
+  var box = document.getElementById("book-msg");
+  var note = document.getElementById("copied-note");
+  function done() { note.classList.add("show"); setTimeout(function () { note.classList.remove("show"); }, 3200); }
+  function fallback() {
+    box.removeAttribute("readonly"); box.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    box.setAttribute("readonly", ""); done();
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(box.value).then(done, fallback);
+  else fallback();
+});
+
+function renderInfo() {
+  var c = DATA.contacto || {};
+  var rows = [["info_place", tx(c.lugar)], ["info_pay", tx(c.pago)], ["info_deposit", tx(c.deposito)]];
+  var html = "";
+  for (var i = 0; i < rows.length; i++) if (rows[i][1]) html += "<dt>" + T(rows[i][0]) + "</dt><dd>" + esc(rows[i][1]) + "</dd>";
+  document.getElementById("info-list").innerHTML = html;
+  document.getElementById("info-card").hidden = !html;
+}
+
+/* ---------- Todo junto ---------- */
+function renderAll() {
+  if (activeLangs().indexOf(lang) < 0) lang = activeLangs()[0];
+  applyBrand();
+  renderLangButtons();
+  applyI18n();
+  document.getElementById("nails-intro").textContent = T(servList("manicura").length ? "nails_intro" : "nails_intro_tbc");
+  renderWeekDots();
+  renderServices("nails-services", "manicura", 3, "nails-tbc");
+  renderServices("train-services", "entrenamiento", 2, "train-tbc");
+  renderExList();
+  renderMuscleMap();
+  renderNutrition();
+  renderPortfolio();
+  renderServiceSelect();
+  renderCalendar();
+  renderSlots();
+  renderInfo();
+  updateMessage();
+  if (navStack[navStack.length - 1] === "ejercicio" && currentEx) fillExercise(currentEx);
+}
+
+function setData(d) {
+  if (!d || typeof d !== "object") return;
+  var out = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  for (var k in d) if (Object.prototype.hasOwnProperty.call(d, k)) out[k] = d[k];
+  DATA = out;
+}
+
+/* 1) Datos guardados en el teléfono (si hay) para abrir rápido y sin internet.
+   2) Después, los datos frescos del sitio. */
+(function start() {
+  var cached = load("datos-cache");
+  if (cached) setData(cached);
+  var saved = load("idioma");
+  lang = saved && LANGS.indexOf(saved) >= 0 ? saved : (marca().idiomaInicial || "es");
+  renderAll();
+  fetch("datos.json?v=" + Date.now(), { cache: "no-store" })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (d) {
+      setData(d);
+      store("datos-cache", d);
+      if (!load("idioma")) lang = marca().idiomaInicial || lang;
+      document.getElementById("offline-note").hidden = true;
+      renderAll();
+    })
+    .catch(function () {
+      document.getElementById("offline-note").hidden = !cached;
+    });
+})();
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+}
