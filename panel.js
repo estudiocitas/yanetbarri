@@ -10,12 +10,29 @@
 var KEY = "panel-estado-v1:" + location.pathname.replace(/panel\.html$/, "");
 var PLANGS = ["es", "en", "pt"];
 var EMPTY_CFG = {
-  marca: { nombre: "", nombreCorto: "", iniciales: "", instagram: "", idiomas: ["es", "en", "pt"], idiomaInicial: "es", roles: { es: "", en: "", pt: "" }, frase: { es: "", en: "", pt: "" } },
+  marca: { nombre: "", nombreCorto: "", iniciales: "", instagram: "", idiomas: ["es", "en", "pt"], idiomaInicial: "es", tema: "esmeralda", roles: { es: "", en: "", pt: "" }, frase: { es: "", en: "", pt: "" } },
   contacto: { whatsapp: "", lugar: { es: "", en: "", pt: "" }, pago: { es: "", en: "", pt: "" }, deposito: { es: "", en: "", pt: "" } },
   servicios: { manicura: [], entrenamiento: [] },
   horario: { dias: [1, 2, 3, 4, 5, 6], bloques: ["08-10", "10-12", "12-14", "14-16", "16-18", "18-20"] },
   bloqueos: {}
 };
+/* Apariencias: colores de muestra, de la barra del teléfono y del icono. */
+var TEMAS = {
+  esmeralda: { barra: "#123325", fondo: "#f5f1e8", muestra: ["#123325", "#1f5a40", "#e6c36a"], icono: { bg: "#123325", aro: "#e6c36a", aro2: "#b98a2f", tinta: "#fbefcf" } },
+  rosa: { barra: "#5c1f36", fondo: "#fbf4f3", muestra: ["#4a1730", "#a3446a", "#f0c0a0"], icono: { bg: "#5c1f36", aro: "#f0c0a0", aro2: "#c48a5e", tinta: "#ffe9dc" } },
+  violeta: { barra: "#34205c", fondo: "#f6f3fb", muestra: ["#22143f", "#5a3a94", "#e8c98a"], icono: { bg: "#34205c", aro: "#e8c98a", aro2: "#b48a4a", tinta: "#f7eed8" } },
+  claro: { barra: "#f3e9df", fondo: "#fbf8f5", muestra: ["#f6ece2", "#e7d3c0", "#84604a"], icono: { bg: "#f3e9df", aro: "#84604a", aro2: "#c9a27a", tinta: "#5e4535" } },
+  noche: { barra: "#0b0b0c", fondo: "#0b0b0c", muestra: ["#050505", "#222226", "#d4af5a"], icono: { bg: "#0b0b0c", aro: "#e2bf6c", aro2: "#a8863f", tinta: "#f4e3b8" } }
+};
+var TEMA_ORDEN = ["esmeralda", "rosa", "violeta", "claro", "noche"];
+function temaActual() { var t = S && S.cfg.marca.tema; return TEMAS[t] ? t : "esmeralda"; }
+function applyPanelTheme() {
+  var t = temaActual();
+  document.documentElement.setAttribute("data-tema", t);
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", TEMAS[t].barra);
+}
+
 var S = null;
 var lang = "es";
 var showPast = false;
@@ -94,6 +111,7 @@ function toast(text) {
 /* ---------- cabecera, idioma, pestañas, estado ---------- */
 var TABS = ["agenda", "hours", "services", "clients", "page", "publish"];
 function renderHeader() {
+  applyPanelTheme();
   document.documentElement.lang = lang === "pt" ? "pt-BR" : lang;
   var m = S.cfg.marca;
   document.getElementById("p-mono").textContent = m.iniciales || "··";
@@ -346,6 +364,15 @@ function viewPage() {
     '<div class="row2">' + inputField(P("b_short"), "marca.nombreCorto") + inputField(P("b_ini"), "marca.iniciales") + "</div>" +
     inputField(P("b_ig"), "marca.instagram") + "</section>";
 
+  h += '<section class="card"><h2>' + P("theme_h") + "</h2><p>" + P("theme_p") + '</p><div class="themes">';
+  for (var ti = 0; ti < TEMA_ORDEN.length; ti++) {
+    var tk = TEMA_ORDEN[ti], tm = TEMAS[tk];
+    h += '<button type="button" class="theme-btn" data-tema-pick="' + tk + '" aria-pressed="' + (temaActual() === tk) + '">' +
+      '<span class="theme-sw" style="background:linear-gradient(135deg,' + tm.muestra[0] + "," + tm.muestra[1] + ');border-color:' + tm.muestra[2] + ';color:' + tm.icono.tinta + '">' + esc(m.iniciales || "Aa") + "</span>" +
+      '<span class="theme-name">' + esc(P("theme_" + tk)) + "</span></button>";
+  }
+  h += "</div></section>";
+
   h += '<section class="card"><h2>' + P("langs_h") + "</h2><p>" + P("langs_p") + '</p><div class="checks">';
   for (var i = 0; i < PLANGS.length; i++) {
     h += '<label class="check"><input type="checkbox" data-plang-on="' + PLANGS[i] + '"' + (langs.indexOf(PLANGS[i]) >= 0 ? " checked" : "") + ">" + esc(P18N[PLANGS[i]] ? { es: "Español", en: "English", pt: "Português" }[PLANGS[i]] : PLANGS[i]) + "</label>";
@@ -419,27 +446,29 @@ function publicData() {
 }
 function manifestFor(m) {
   var name = m.nombre || "App";
+  var tm = TEMAS[TEMAS[m.tema] ? m.tema : "esmeralda"];
   return JSON.stringify({
     name: name, short_name: (m.nombreCorto && name.length > 14) ? m.nombreCorto : name,
     description: "Manicura y entrenamiento · Manicure e treino · Nails and training",
     id: "./", start_url: "./", scope: "./", display: "standalone",
-    background_color: "#f5f1e8", theme_color: "#123325",
+    background_color: tm.fondo, theme_color: tm.barra,
     icons: [
       { src: "icon-192.png", sizes: "192x192", type: "image/png", purpose: "any maskable" },
       { src: "icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }
     ]
   }, null, 2) + "\n";
 }
-function iconBase64(size, initials) {
+function iconBase64(size, initials, tema) {
+  var ic = TEMAS[TEMAS[tema] ? tema : "esmeralda"].icono;
   var c = document.createElement("canvas"); c.width = size; c.height = size;
   var x = c.getContext("2d");
-  x.fillStyle = "#123325"; x.fillRect(0, 0, size, size);
+  x.fillStyle = ic.bg; x.fillRect(0, 0, size, size);
   var r = size * 0.36, mid = size / 2;
-  x.strokeStyle = "#e6c36a"; x.lineWidth = Math.max(2, size / 64);
+  x.strokeStyle = ic.aro; x.lineWidth = Math.max(2, size / 64);
   x.beginPath(); x.arc(mid, mid, r, 0, Math.PI * 2); x.stroke();
-  x.strokeStyle = "#b98a2f"; x.lineWidth = Math.max(1, size / 160);
+  x.strokeStyle = ic.aro2; x.lineWidth = Math.max(1, size / 160);
   x.beginPath(); x.arc(mid, mid, r + size * 0.035, 0, Math.PI * 2); x.stroke();
-  x.fillStyle = "#fbefcf"; x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillStyle = ic.tinta; x.textAlign = "center"; x.textBaseline = "middle";
   x.font = Math.round(size * 0.27) + 'px "Marcellus", Georgia, serif';
   x.fillText(initials, mid, mid + size * 0.01);
   return c.toDataURL("image/png").split(",")[1];
@@ -489,26 +518,29 @@ function publish() {
   var data = publicData();
   var m = S.cfg.marca;
   var ini = (m.iniciales || "").trim().slice(0, 3) || "··";
+  var tema = temaActual();
+  var iconKey = ini + "|" + tema;
+  var manKey = (m.nombre || "") + "|" + (m.nombreCorto || "") + "|" + tema;
   var steps = [
     function () { return putFile("datos.json", b64utf8(JSON.stringify(data, null, 2) + "\n"), "Actualizar datos desde el panel"); }
   ];
-  if (S.lastManifestName !== (m.nombre || "") + "|" + (m.nombreCorto || "")) {
+  if (S.lastManifestName !== manKey) {
     steps.push(function () { return putFile("manifest.webmanifest", b64utf8(manifestFor(m)), "Actualizar nombre de la app"); });
   }
-  if (S.lastIcon !== ini) {
+  if (S.lastIcon !== iconKey) {
     steps.push(function () {
       var ready = document.fonts && document.fonts.load ? document.fonts.load('100px "Marcellus"') : Promise.resolve();
-      return ready.catch(function () {}).then(function () { return putFile("icon-192.png", iconBase64(192, ini), "Actualizar icono"); });
+      return ready.catch(function () {}).then(function () { return putFile("icon-192.png", iconBase64(192, ini, tema), "Actualizar icono"); });
     });
-    steps.push(function () { return putFile("icon-512.png", iconBase64(512, ini), "Actualizar icono"); });
+    steps.push(function () { return putFile("icon-512.png", iconBase64(512, ini, tema), "Actualizar icono"); });
   }
   var chain = Promise.resolve();
   steps.forEach(function (s) { chain = chain.then(s); });
   chain.then(function () {
     S.dirty = false;
     S.lastPub = new Date().toISOString();
-    S.lastIcon = ini;
-    S.lastManifestName = (m.nombre || "") + "|" + (m.nombreCorto || "");
+    S.lastIcon = iconKey;
+    S.lastManifestName = manKey;
     persist();
     publishing = false;
     render();
@@ -533,9 +565,10 @@ function afterRender() {
 }
 
 document.addEventListener("click", function (e) {
-  var t = e.target.closest("[data-plang],[data-tab],[data-act]");
+  var t = e.target.closest("[data-plang],[data-tab],[data-tema-pick],[data-act]");
   if (!t) return;
   if (t.hasAttribute("data-plang")) { lang = t.getAttribute("data-plang"); S.lang = lang; persist(); render(); return; }
+  if (t.hasAttribute("data-tema-pick")) { S.cfg.marca.tema = t.getAttribute("data-tema-pick"); changed(); render(); return; }
   if (t.hasAttribute("data-tab")) { S.tab = t.getAttribute("data-tab"); editingClient = null; persist(); render(); window.scrollTo(0, 0); return; }
   var act = t.getAttribute("data-act");
   var id = t.getAttribute("data-id");
@@ -737,8 +770,9 @@ function normalize(d) {
     .then(function (d) {
       if (d) {
         S.cfg = mergeCfg(d);
-        S.lastIcon = (d.marca && d.marca.iniciales) || "";
-        S.lastManifestName = ((d.marca && d.marca.nombre) || "") + "|" + ((d.marca && d.marca.nombreCorto) || "");
+        var t0 = (d.marca && d.marca.tema) || "esmeralda";
+        S.lastIcon = ((d.marca && d.marca.iniciales) || "") + "|" + t0;
+        S.lastManifestName = ((d.marca && d.marca.nombre) || "") + "|" + ((d.marca && d.marca.nombreCorto) || "") + "|" + t0;
       }
       persist(); go();
     })

@@ -1,11 +1,11 @@
 /* Guarda la página en el teléfono para que abra aunque internet esté
    lento o caído. Las páginas y datos.json se piden primero a internet
    (para tener lo último) y, si no hay conexión, se usa la copia guardada. */
-var CACHE = "app-v1:" + self.registration.scope;
+var CACHE = "app-v2:" + self.registration.scope;
 var BASE = [
   "./", "index.html", "datos.json", "manifest.webmanifest",
   "app.js", "textos.js", "contenido.js", "mapa-cuerpo.js",
-  "fonts.css", "marcellus.woff2", "marcellus-ext.woff2", "manrope.woff2", "manrope-ext.woff2",
+  "fonts.css", "temas.css", "marcellus.woff2", "marcellus-ext.woff2", "manrope.woff2", "manrope-ext.woff2",
   "icon-192.png", "icon-512.png",
   "panel.html", "panel.js", "textos-panel.js", "manifest-panel.webmanifest"
 ];

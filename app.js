@@ -5,7 +5,7 @@
 
 var LANGS = ["es", "en", "pt"];
 var DEFAULT_DATA = {
-  marca: { nombre: "", nombreCorto: "", iniciales: "", instagram: "", idiomas: ["es", "en", "pt"], idiomaInicial: "es", roles: {}, frase: {} },
+  marca: { nombre: "", nombreCorto: "", iniciales: "", instagram: "", idiomas: ["es", "en", "pt"], idiomaInicial: "es", tema: "esmeralda", roles: {}, frase: {} },
   contacto: { whatsapp: "", lugar: {}, pago: {}, deposito: {} },
   servicios: { manicura: [], entrenamiento: [] },
   horario: { dias: [1, 2, 3, 4, 5, 6], bloques: ["08-10", "10-12", "12-14", "14-16", "16-18", "18-20"] },
@@ -44,6 +44,17 @@ function tx(obj) {
 function activeLangs() {
   var list = (marca().idiomas || []).filter(function (l) { return LANGS.indexOf(l) >= 0; });
   return list.length ? list : ["es"];
+}
+
+/* ---------- Apariencia (tema de color, ver temas.css) ---------- */
+var TEMAS = ["esmeralda", "rosa", "violeta", "claro", "noche"];
+var TEMA_BARRA = { esmeralda: "#123325", rosa: "#5c1f36", violeta: "#34205c", claro: "#f3e9df", noche: "#0b0b0c" };
+function applyTheme() {
+  var t = marca().tema;
+  if (TEMAS.indexOf(t) < 0) t = "esmeralda";
+  document.documentElement.setAttribute("data-tema", t);
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", TEMA_BARRA[t]);
 }
 
 /* ---------- Marca: nombre, iniciales, Instagram ---------- */
@@ -615,6 +626,7 @@ function renderInfo() {
 /* ---------- Todo junto ---------- */
 function renderAll() {
   if (activeLangs().indexOf(lang) < 0) lang = activeLangs()[0];
+  applyTheme();
   applyBrand();
   renderLangButtons();
   applyI18n();
