@@ -2,6 +2,15 @@
 var P18N = {
   es: {
     title: "Mi panel",
+    tab_train: "Entrenos",
+    tr_h: "Entrenos de tus clientas",
+    tr_p: "Arma cada entreno con los {k} ejercicios de la biblioteca, ponle series y repeticiones y elige qué días toca. Tus clientas lo ven en «Entrenamiento» al publicar.",
+    tr_empty: "Todavía no has publicado entrenos: tus clientas ven 4 entrenos de ejemplo. Puedes empezar con esos y cambiarlos, o crear uno desde cero.",
+    tr_sample: "Empezar con los de ejemplo", tr_new: "Nuevo entreno", tr_untitled: "Entreno sin nombre",
+    tr_name: "Nombre del entreno", tr_days: "Días que toca", tr_ex: "Ejercicios", tr_exercise: "Ejercicio",
+    tr_series: "Series", tr_reps: "Repeticiones", tr_secs: "Segundos", tr_type: "Se cuenta en",
+    tr_type_reps: "Repeticiones", tr_type_sec: "Segundos", tr_side: "Por lado",
+    tr_add_ex: "Añadir ejercicio", tr_del: "Borrar entreno", tr_del_q: "¿Borrar este entreno?",
     sub: "Solo para ti · tus datos se guardan en este teléfono",
     tab_agenda: "Agenda", tab_hours: "Horario", tab_services: "Servicios", tab_clients: "Clientas", tab_page: "Mi página", tab_publish: "Publicar",
     unpublished: "Hay cambios sin publicar en tu página.",
@@ -105,6 +114,15 @@ var P18N = {
 
   en: {
     title: "My panel",
+    tab_train: "Workouts",
+    tr_h: "Your clients' workouts",
+    tr_p: "Build each workout from the {k} exercises in the library, set sets and reps and choose which days it's on. Clients see it under “Training” after you publish.",
+    tr_empty: "You haven't published workouts yet: clients see 4 sample workouts. Start from those and change them, or create one from scratch.",
+    tr_sample: "Start from the samples", tr_new: "New workout", tr_untitled: "Untitled workout",
+    tr_name: "Workout name", tr_days: "Days", tr_ex: "Exercises", tr_exercise: "Exercise",
+    tr_series: "Sets", tr_reps: "Reps", tr_secs: "Seconds", tr_type: "Counted in",
+    tr_type_reps: "Reps", tr_type_sec: "Seconds", tr_side: "Per side",
+    tr_add_ex: "Add exercise", tr_del: "Delete workout", tr_del_q: "Delete this workout?",
     sub: "Only for you · your data is saved on this phone",
     tab_agenda: "Bookings", tab_hours: "Hours", tab_services: "Services", tab_clients: "Clients", tab_page: "My page", tab_publish: "Publish",
     unpublished: "You have changes not yet published on your page.",
@@ -202,6 +220,15 @@ var P18N = {
 
   pt: {
     title: "Meu painel",
+    tab_train: "Treinos",
+    tr_h: "Treinos das suas clientes",
+    tr_p: "Monte cada treino com os {k} exercícios da biblioteca, defina séries e repetições e escolha os dias. As clientes veem em “Treino” quando você publicar.",
+    tr_empty: "Você ainda não publicou treinos: as clientes veem 4 treinos de exemplo. Comece com eles e mude, ou crie um do zero.",
+    tr_sample: "Começar com os de exemplo", tr_new: "Novo treino", tr_untitled: "Treino sem nome",
+    tr_name: "Nome do treino", tr_days: "Dias", tr_ex: "Exercícios", tr_exercise: "Exercício",
+    tr_series: "Séries", tr_reps: "Repetições", tr_secs: "Segundos", tr_type: "Conta em",
+    tr_type_reps: "Repetições", tr_type_sec: "Segundos", tr_side: "Por lado",
+    tr_add_ex: "Adicionar exercício", tr_del: "Apagar treino", tr_del_q: "Apagar este treino?",
     sub: "Só para você · seus dados ficam salvos neste celular",
     tab_agenda: "Agenda", tab_hours: "Horários", tab_services: "Serviços", tab_clients: "Clientes", tab_page: "Minha página", tab_publish: "Publicar",
     unpublished: "Há alterações ainda não publicadas na sua página.",

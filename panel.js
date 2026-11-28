@@ -14,7 +14,8 @@ var EMPTY_CFG = {
   contacto: { whatsapp: "", lugar: { es: "", en: "", pt: "" }, pago: { es: "", en: "", pt: "" }, deposito: { es: "", en: "", pt: "" } },
   servicios: { manicura: [], entrenamiento: [] },
   horario: { dias: [1, 2, 3, 4, 5, 6], bloques: ["08-10", "10-12", "12-14", "14-16", "16-18", "18-20"] },
-  bloqueos: {}
+  bloqueos: {},
+  entrenos: []
 };
 /* Apariencias: colores de muestra, de la barra del teléfono y del icono. */
 var TEMAS = {
@@ -92,6 +93,7 @@ function mergeCfg(src) {
   ["lugar", "pago", "deposito"].forEach(function (k) { if (!out.contacto[k] || typeof out.contacto[k] !== "object") out.contacto[k] = { es: String(out.contacto[k] || "") }; });
   if (src.servicios) out.servicios = { manicura: src.servicios.manicura || [], entrenamiento: src.servicios.entrenamiento || [] };
   if (src.bloqueos) out.bloqueos = src.bloqueos;
+  if (Array.isArray(src.entrenos)) out.entrenos = src.entrenos;
   return out;
 }
 
@@ -109,7 +111,7 @@ function toast(text) {
 }
 
 /* ---------- cabecera, idioma, pestañas, estado ---------- */
-var TABS = ["agenda", "hours", "services", "clients", "page", "publish"];
+var TABS = ["agenda", "hours", "services", "train", "clients", "page", "publish"];
 function renderHeader() {
   applyPanelTheme();
   document.documentElement.lang = lang === "pt" ? "pt-BR" : lang;
@@ -122,7 +124,7 @@ function renderHeader() {
   for (var i = 0; i < PLANGS.length; i++) lh += '<button type="button" data-plang="' + PLANGS[i] + '" aria-pressed="' + (PLANGS[i] === lang) + '">' + PLANGS[i].toUpperCase() + "</button>";
   document.getElementById("p-lang").innerHTML = lh;
   var th = "";
-  var names = { agenda: "tab_agenda", hours: "tab_hours", services: "tab_services", clients: "tab_clients", page: "tab_page", publish: "tab_publish" };
+  var names = { agenda: "tab_agenda", hours: "tab_hours", services: "tab_services", train: "tab_train", clients: "tab_clients", page: "tab_page", publish: "tab_publish" };
   for (var t = 0; t < TABS.length; t++) th += '<button type="button" class="tab" role="tab" data-tab="' + TABS[t] + '" aria-selected="' + (S.tab === TABS[t]) + '">' + P(names[TABS[t]]) + "</button>";
   document.getElementById("p-tabs").innerHTML = th;
 }
@@ -139,7 +141,7 @@ function renderStatus() {
 function render() {
   renderHeader();
   renderStatus();
-  var fn = { agenda: viewAgenda, hours: viewHours, services: viewServices, clients: viewClients, page: viewPage, publish: viewPublish }[S.tab] || viewAgenda;
+  var fn = { agenda: viewAgenda, hours: viewHours, services: viewServices, train: viewTrain, clients: viewClients, page: viewPage, publish: viewPublish }[S.tab] || viewAgenda;
   document.getElementById("p-main").innerHTML = fn();
   afterRender();
 }
@@ -313,6 +315,69 @@ function viewServices() {
   return h;
 }
 
+/* ---------- ENTRENOS ---------- */
+function exByIdP(id) { for (var i = 0; i < EXERCISES.length; i++) if (EXERCISES[i].id === id) return EXERCISES[i]; return null; }
+function exName(ex) { return ex.name[lang] || ex.name.es; }
+function exerciseOptions(selected) {
+  var h = "";
+  for (var c = 0; c < CATEGORIAS.length; c++) {
+    h += '<optgroup label="' + esc(CATEGORIAS[c][lang] || CATEGORIAS[c].es) + '">';
+    for (var i = 0; i < EXERCISES.length; i++) {
+      var ex = EXERCISES[i];
+      if (ex.cat !== CATEGORIAS[c].id) continue;
+      h += '<option value="' + ex.id + '"' + (ex.id === selected ? " selected" : "") + ">" + esc(exName(ex)) + "</option>";
+    }
+    h += "</optgroup>";
+  }
+  return h;
+}
+function newItem(exId) {
+  var ex = exByIdP(exId) || EXERCISES[0];
+  return { id: ex.id, series: ex.sets, reps: ex.reps, tipo: ex.timed ? "seg" : "reps", lado: ex.perSide };
+}
+function viewTrain() {
+  var langs = S.cfg.marca.idiomas && S.cfg.marca.idiomas.length ? S.cfg.marca.idiomas : ["es"];
+  var list = S.cfg.entrenos;
+  var dl = P("dows_long");
+  var order = [1, 2, 3, 4, 5, 6, 0];
+  var h = '<section class="card"><h2>' + P("tr_h") + "</h2><p>" + P("tr_p").replace("{k}", EXERCISES.length) + "</p>";
+  if (!list.length) {
+    h += '<p class="empty">' + P("tr_empty") + '</p><div class="actions"><button type="button" class="btn" data-act="tr-sample">' + P("tr_sample") + '</button><button type="button" class="btn ghost" data-act="tr-new">+ ' + P("tr_new") + "</button></div>";
+  }
+  h += "</section>";
+  for (var i = 0; i < list.length; i++) {
+    var r = list[i];
+    if (!r.nombre || typeof r.nombre !== "object") r.nombre = {};
+    if (!Array.isArray(r.dias)) r.dias = [];
+    if (!Array.isArray(r.ejercicios)) r.ejercicios = [];
+    var base = "entrenos." + i;
+    h += '<section class="card"><h2>' + esc(txAny(r.nombre) || P("tr_untitled")) + "</h2>";
+    for (var l = 0; l < langs.length; l++) {
+      h += '<div class="field"><label>' + P("tr_name") + " (" + langs[l].toUpperCase() + ')</label><input type="text" data-path="' + base + ".nombre." + langs[l] + '" value="' + esc(r.nombre[langs[l]] || "") + '"></div>';
+    }
+    h += '<div class="field"><span class="lbl">' + P("tr_days") + '</span><div class="checks">';
+    for (var d = 0; d < order.length; d++) {
+      h += '<label class="check"><input type="checkbox" data-rday="' + i + "|" + order[d] + '"' + (r.dias.map(Number).indexOf(order[d]) >= 0 ? " checked" : "") + ">" + dl[order[d]].slice(0, 3) + "</label>";
+    }
+    h += "</div></div><h3>" + P("tr_ex") + " (" + r.ejercicios.length + ")</h3>";
+    for (var j = 0; j < r.ejercicios.length; j++) {
+      var it = r.ejercicios[j], eb = base + ".ejercicios." + j;
+      h += '<div class="svc-item"><div class="field" style="margin-top:0"><label>' + (j + 1) + ". " + P("tr_exercise") + '</label><select data-path="' + eb + '.id">' + exerciseOptions(it.id) + "</select></div>" +
+        '<div class="row3"><div class="field"><label>' + P("tr_series") + '</label><input type="number" min="1" inputmode="numeric" data-path="' + eb + '.series" value="' + esc(it.series) + '"></div>' +
+        '<div class="field"><label>' + P(it.tipo === "seg" ? "tr_secs" : "tr_reps") + '</label><input type="number" min="1" inputmode="numeric" data-path="' + eb + '.reps" value="' + esc(it.reps) + '"></div>' +
+        '<div class="field"><label>' + P("tr_type") + '</label><select data-path="' + eb + '.tipo"><option value="reps"' + (it.tipo !== "seg" ? " selected" : "") + ">" + P("tr_type_reps") + '</option><option value="seg"' + (it.tipo === "seg" ? " selected" : "") + ">" + P("tr_type_sec") + "</option></select></div></div>" +
+        '<div class="actions"><label class="check"><input type="checkbox" data-rlado="' + i + "|" + j + '"' + (it.lado ? " checked" : "") + ">" + P("tr_side") + "</label>" +
+        (j > 0 ? '<button type="button" class="btn ghost small" data-act="tr-ex-up" data-i="' + i + '" data-j="' + j + '">↑ ' + P("svc_up") + "</button>" : "") +
+        '<button type="button" class="btn danger small" data-act="tr-ex-del" data-i="' + i + '" data-j="' + j + '">' + P("svc_remove") + "</button></div></div>";
+    }
+    h += '<div class="actions"><button type="button" class="btn" data-act="tr-ex-add" data-i="' + i + '">+ ' + P("tr_add_ex") + "</button></div>" +
+      '<div class="actions" style="margin-top:16px">' + (i > 0 ? '<button type="button" class="btn ghost small" data-act="tr-up" data-i="' + i + '">↑ ' + P("svc_up") + "</button>" : "") +
+      '<button type="button" class="btn danger small" data-act="tr-del" data-i="' + i + '">' + P("tr_del") + "</button></div></section>";
+  }
+  if (list.length) h += '<div class="actions"><button type="button" class="btn" data-act="tr-new">+ ' + P("tr_new") + "</button></div>";
+  return h;
+}
+
 /* ---------- CLIENTAS ---------- */
 function viewClients() {
   var h = '<section class="card"><h2>' + P("cl_h") + "</h2><p>" + P("cl_p") + "</p>";
@@ -442,7 +507,15 @@ function publicData() {
       if (ocupados[r.fecha].indexOf(r.bloque) < 0) ocupados[r.fecha].push(r.bloque);
     }
   }
-  return { version: 1, actualizado: new Date().toISOString(), marca: cfg.marca, contacto: cfg.contacto, servicios: cfg.servicios, horario: cfg.horario, bloqueos: bloqueos, ocupados: ocupados };
+  var entrenos = [];
+  for (var e = 0; e < (cfg.entrenos || []).length; e++) {
+    var r0 = cfg.entrenos[e] || {};
+    var items = (r0.ejercicios || []).filter(function (it) { return exByIdP(it.id); }).map(function (it) {
+      return { id: it.id, series: Math.max(1, parseInt(it.series, 10) || 1), reps: Math.max(1, parseInt(it.reps, 10) || 1), tipo: it.tipo === "seg" ? "seg" : "reps", lado: !!it.lado };
+    });
+    if (items.length) entrenos.push({ id: String(r0.id || "r" + e), nombre: r0.nombre || {}, dias: (r0.dias || []).map(Number), ejercicios: items });
+  }
+  return { version: 1, actualizado: new Date().toISOString(), marca: cfg.marca, contacto: cfg.contacto, servicios: cfg.servicios, horario: cfg.horario, bloqueos: bloqueos, ocupados: ocupados, entrenos: entrenos };
 }
 function manifestFor(m) {
   var name = m.nombre || "App";
@@ -632,6 +705,13 @@ document.addEventListener("click", function (e) {
       var lst = S.cfg.servicios[t.getAttribute("data-cat")], i = +t.getAttribute("data-i");
       var tmp = lst[i - 1]; lst[i - 1] = lst[i]; lst[i] = tmp; changed(); render(); break;
     }
+    case "tr-sample": S.cfg.entrenos = clone(RUTINAS_EJEMPLO); changed(); render(); break;
+    case "tr-new": S.cfg.entrenos.push({ id: uid(), nombre: { es: "", en: "", pt: "" }, dias: [], ejercicios: [newItem(EXERCISES[0].id)] }); changed(); render(); break;
+    case "tr-del": if (window.confirm(P("tr_del_q"))) { S.cfg.entrenos.splice(+t.getAttribute("data-i"), 1); changed(); render(); } break;
+    case "tr-up": { var ri = +t.getAttribute("data-i"), L = S.cfg.entrenos, tmpR = L[ri - 1]; L[ri - 1] = L[ri]; L[ri] = tmpR; changed(); render(); break; }
+    case "tr-ex-add": S.cfg.entrenos[+t.getAttribute("data-i")].ejercicios.push(newItem(EXERCISES[0].id)); changed(); render(); break;
+    case "tr-ex-del": S.cfg.entrenos[+t.getAttribute("data-i")].ejercicios.splice(+t.getAttribute("data-j"), 1); changed(); render(); break;
+    case "tr-ex-up": { var EL = S.cfg.entrenos[+t.getAttribute("data-i")].ejercicios, ej = +t.getAttribute("data-j"), tmpE = EL[ej - 1]; EL[ej - 1] = EL[ej]; EL[ej] = tmpE; changed(); render(); break; }
     case "cl-new": editingClient = "new"; render(); break;
     case "cl-edit": editingClient = id; render(); window.scrollTo(0, 0); break;
     case "cl-close": editingClient = null; render(); break;
@@ -731,6 +811,23 @@ document.addEventListener("change", function (e) {
     if (!list.length) { t.checked = true; return; }
     m.idiomas = PLANGS.filter(function (x) { return list.indexOf(x) >= 0; });
     if (m.idiomas.indexOf(m.idiomaInicial) < 0) m.idiomaInicial = m.idiomas[0];
+    changed(); render();
+  } else if (t.hasAttribute("data-rday")) {
+    var pr = t.getAttribute("data-rday").split("|"), rr = S.cfg.entrenos[+pr[0]], dd = +pr[1];
+    rr.dias = (rr.dias || []).map(Number).filter(function (x) { return x !== dd; });
+    if (t.checked) rr.dias.push(dd);
+    changed();
+  } else if (t.hasAttribute("data-rlado")) {
+    var pl = t.getAttribute("data-rlado").split("|");
+    S.cfg.entrenos[+pl[0]].ejercicios[+pl[1]].lado = t.checked;
+    changed();
+  } else if (t.tagName === "SELECT" && t.hasAttribute("data-path") && t.getAttribute("data-path").indexOf("entrenos.") === 0) {
+    var path = t.getAttribute("data-path");
+    setPath(S.cfg, path, t.value);
+    if (/\.id$/.test(path)) {
+      var parts = path.split(".");
+      S.cfg.entrenos[+parts[1]].ejercicios[+parts[3]] = newItem(t.value);
+    }
     changed(); render();
   } else if (t.id === "first-lang") {
     S.cfg.marca.idiomaInicial = t.value; changed();

@@ -329,58 +329,192 @@ function repsText(ex) {
   return ex.reps + " " + (ex.timed ? T("seconds_word") : T("reps_word")) + (ex.perSide ? " " + T("per_side") : "");
 }
 
-var setState = {};
-function renderExList() {
-  var html = '<div class="wod-table"><div class="wod-head"><span>' + T("th_exercise") + "</span><span>" + T("th_sets_reps") + "</span><span>" + T("th_target") + "</span></div>";
-  for (var i = 0; i < EXERCISES.length; i++) {
-    var ex = EXERCISES[i];
-    var names = "";
-    for (var p = 0; p < ex.primary.length; p++) names += '<li class="p">' + esc(mName(ex.primary[p])) + "</li>";
-    for (var s2 = 0; s2 < ex.secondary.length; s2++) names += "<li>" + esc(mName(ex.secondary[s2])) + "</li>";
-    html += '<div class="wod-row" data-ex="' + ex.id + '" role="button" tabindex="0" aria-label="' + esc(ex.name[lang]) + '">' +
-      '<div class="wod-ex"><span class="num">' + (i + 1) + '</span><span class="wod-pose">' + buildPose(ex) + '</span><span class="wod-name">' + esc(ex.name[lang]) + "</span></div>" +
-      '<div class="wod-sets"><strong>' + ex.sets + " " + T("sets_word") + "</strong><span>" + repsText(ex) + "</span></div>" +
-      '<div class="wod-target"><span class="wod-mini">' + buildBody(ex.mapView, ex, false) + '</span><ul class="wod-names">' + names + "</ul></div></div>";
+/* ---------- Entrenos (los publica la dueña; si no hay, se usan los de ejemplo) ---------- */
+var currentEx = null;
+var currentItem = null;
+var routineId = null;
+function exById(id) { for (var i = 0; i < EXERCISES.length; i++) if (EXERCISES[i].id === id) return EXERCISES[i]; return null; }
+function toInt(v, def) { var n = parseInt(v, 10); return isNaN(n) || n < 1 ? def : n; }
+function routines() {
+  var src = (DATA.entrenos && DATA.entrenos.length) ? DATA.entrenos : RUTINAS_EJEMPLO;
+  var out = [];
+  for (var i = 0; i < src.length; i++) {
+    var r = src[i] || {};
+    var items = [];
+    var list = r.ejercicios || [];
+    for (var j = 0; j < list.length; j++) {
+      var ex = exById(list[j].id);
+      if (!ex) continue;
+      var tipo = list[j].tipo === "seg" ? "seg" : list[j].tipo === "reps" ? "reps" : (ex.timed ? "seg" : "reps");
+      items.push({ id: ex.id, series: toInt(list[j].series, ex.sets), reps: toInt(list[j].reps, ex.reps), tipo: tipo, lado: list[j].lado === undefined ? ex.perSide : !!list[j].lado });
+    }
+    if (!items.length) continue;
+    out.push({ id: String(r.id || "r" + i), nombre: r.nombre || {}, dias: (r.dias || []).map(Number), ejercicios: items });
   }
-  document.getElementById("ex-list").innerHTML = html + "</div>";
-  var rows = document.querySelectorAll(".wod-row");
+  return out;
+}
+function routineName(r) { return tx(r.nombre) || T("wod_today"); }
+function todayRoutine() {
+  var d = new Date().getDay(), rs = routines();
+  for (var i = 0; i < rs.length; i++) if (rs[i].dias.indexOf(d) >= 0) return rs[i];
+  return null;
+}
+function currentRoutine() {
+  var rs = routines();
+  for (var i = 0; i < rs.length; i++) if (rs[i].id === routineId) return rs[i];
+  return todayRoutine() || rs[0] || null;
+}
+function itemReps(it) {
+  return it.reps + " " + (it.tipo === "seg" ? T("seconds_word") : T("reps_word")) + (it.lado ? " " + T("per_side") : "");
+}
+function routineMinutes(r) {
+  var s = 0;
+  for (var i = 0; i < r.ejercicios.length; i++) {
+    var it = r.ejercicios[i];
+    s += it.series * (it.tipo === "seg" ? it.reps / 60 + 1.3 : 2.3) * (it.lado ? 1.6 : 1);
+  }
+  return Math.max(10, Math.round((s + 6) / 5) * 5);
+}
+function fillTpl(key, map) {
+  var t = T(key);
+  for (var k in map) t = t.split("{" + k + "}").join(map[k]);
+  return t;
+}
+function daysLabel(r) {
+  var names = T("days_short");
+  return r.dias.slice().sort(function (a, b) { return ((a + 6) % 7) - ((b + 6) % 7); }).map(function (d) { return names[d]; }).join(" · ");
+}
+
+/* Fila de ejercicio: la usan el entreno y la biblioteca. */
+function exRowHtml(ex, num, setsLabel, repsLabel, attrs) {
+  var names = "";
+  for (var p = 0; p < ex.primary.length; p++) names += '<li class="p">' + esc(mName(ex.primary[p])) + "</li>";
+  for (var s2 = 0; s2 < ex.secondary.length && s2 < 3; s2++) names += "<li>" + esc(mName(ex.secondary[s2])) + "</li>";
+  var pose = buildPose(ex);
+  return '<div class="wod-row" ' + attrs + ' role="button" tabindex="0" aria-label="' + esc(ex.name[lang]) + '">' +
+    '<div class="wod-ex">' + (num ? '<span class="num">' + num + "</span>" : "") + (pose ? '<span class="wod-pose">' + pose + "</span>" : "") + '<span class="wod-name">' + esc(ex.name[lang]) + "</span></div>" +
+    '<div class="wod-sets"><strong>' + setsLabel + "</strong><span>" + repsLabel + "</span></div>" +
+    '<div class="wod-target"><span class="wod-mini">' + buildBody(ex.mapView, ex, false) + '</span><ul class="wod-names">' + names + "</ul></div></div>";
+}
+function bindRows(container, handler) {
+  var rows = container.querySelectorAll(".wod-row");
   for (var r = 0; r < rows.length; r++) {
-    rows[r].addEventListener("click", function () { openExercise(this.getAttribute("data-ex")); });
+    rows[r].addEventListener("click", function () { handler(this); });
     rows[r].addEventListener("keydown", function (e) {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openExercise(this.getAttribute("data-ex")); }
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handler(this); }
     });
   }
 }
 
-var currentEx = null;
-function exById(id) { for (var i = 0; i < EXERCISES.length; i++) if (EXERCISES[i].id === id) return EXERCISES[i]; return null; }
+var setState = {};
+function renderExList() {
+  var r = currentRoutine();
+  var rs = routines();
+  var chips = "";
+  for (var c = 0; c < rs.length; c++) {
+    var dl = daysLabel(rs[c]);
+    chips += '<button type="button" class="chip" data-rid="' + esc(rs[c].id) + '" aria-pressed="' + (r && rs[c].id === r.id) + '">' + esc(routineName(rs[c])) + (dl ? ' <small class="chip-days">' + esc(dl) + "</small>" : "") + "</button>";
+  }
+  var chipWrap = document.getElementById("routine-chips");
+  chipWrap.innerHTML = chips;
+  chipWrap.hidden = rs.length < 2;
+  var cb = chipWrap.querySelectorAll("[data-rid]");
+  for (var b = 0; b < cb.length; b++) {
+    cb[b].addEventListener("click", function () { routineId = this.getAttribute("data-rid"); mapExId = null; renderExList(); renderMuscleMap(); renderTodayNote(); });
+  }
+  var isToday = r && todayRoutine() && todayRoutine().id === r.id;
+  document.getElementById("wod-title").textContent = r ? (isToday ? T("wod_today") + " · " : "") + routineName(r) : T("wod_today");
+  document.getElementById("wod-meta").textContent = r ? fillTpl("wod_meta_tpl", { k: r.ejercicios.length, m: routineMinutes(r) }) : "";
+  var html = '<div class="wod-table"><div class="wod-head"><span>' + T("th_exercise") + "</span><span>" + T("th_sets_reps") + "</span><span>" + T("th_target") + "</span></div>";
+  if (r) {
+    for (var i = 0; i < r.ejercicios.length; i++) {
+      var it = r.ejercicios[i], ex = exById(it.id);
+      html += exRowHtml(ex, i + 1, it.series + " " + T("sets_word"), itemReps(it), 'data-ex="' + ex.id + '" data-i="' + i + '"');
+    }
+  }
+  var list = document.getElementById("ex-list");
+  list.innerHTML = html + "</div>";
+  bindRows(list, function (row) {
+    var rr = currentRoutine();
+    openExercise(row.getAttribute("data-ex"), null, rr ? rr.ejercicios[+row.getAttribute("data-i")] : null);
+  });
+  document.getElementById("lib-btn").textContent = fillTpl("lib_btn", { k: EXERCISES.length });
+}
+
+function renderTodayNote() {
+  var r = todayRoutine();
+  document.getElementById("today-note").textContent = r ? fillTpl("today_note_tpl", { r: routineName(r), k: r.ejercicios.length, m: routineMinutes(r) }) : T("today_rest");
+}
+
+/* ---------- Biblioteca de ejercicios ---------- */
+var libCat = "";
+var libQ = "";
+function norm(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+function renderLibrary() {
+  var cats = '<button type="button" class="chip" data-cat="" aria-pressed="' + (libCat === "") + '">' + esc(T("cat_all")) + "</button>";
+  for (var c = 0; c < CATEGORIAS.length; c++) {
+    cats += '<button type="button" class="chip" data-cat="' + CATEGORIAS[c].id + '" aria-pressed="' + (libCat === CATEGORIAS[c].id) + '">' + esc(CATEGORIAS[c][lang] || CATEGORIAS[c].es) + "</button>";
+  }
+  var wrap = document.getElementById("lib-cats");
+  wrap.innerHTML = cats;
+  var cb = wrap.querySelectorAll("[data-cat]");
+  for (var b = 0; b < cb.length; b++) cb[b].addEventListener("click", function () { libCat = this.getAttribute("data-cat"); renderLibrary(); });
+  document.getElementById("lib-search").setAttribute("placeholder", T("lib_search"));
+  renderLibraryList();
+}
+function renderLibraryList() {
+  var q = norm(libQ.trim());
+  var html = '<div class="wod-table">', n = 0;
+  for (var i = 0; i < EXERCISES.length; i++) {
+    var ex = EXERCISES[i];
+    if (libCat && ex.cat !== libCat) continue;
+    if (q) {
+      var hay = norm(ex.name.es + " " + ex.name.en + " " + ex.name.pt + " " + ex.primary.concat(ex.secondary).map(function (m) { return MUSCLES[m].es + " " + MUSCLES[m].en + " " + MUSCLES[m].pt; }).join(" "));
+      if (hay.indexOf(q) < 0) continue;
+    }
+    n++;
+    html += exRowHtml(ex, 0, ex.sets + " " + T("sets_word"), repsText(ex), 'data-ex="' + ex.id + '"');
+  }
+  var list = document.getElementById("lib-list");
+  list.innerHTML = n ? html + "</div>" : '<p class="empty-note">' + esc(T("lib_none")) + "</p>";
+  bindRows(list, function (row) { openExercise(row.getAttribute("data-ex")); });
+}
+document.getElementById("lib-search").addEventListener("input", function () { libQ = this.value; renderLibraryList(); });
+
+/* ---------- Ficha del ejercicio ---------- */
 function fillExercise(ex) {
   document.getElementById("ex-title").textContent = ex.name[lang];
   document.getElementById("ex-equip").textContent = ex.equip[lang];
-  document.getElementById("ex-pose").innerHTML = buildPose(ex);
+  var pose = buildPose(ex);
+  document.getElementById("ex-pose").innerHTML = pose;
+  document.getElementById("ex-pose-box").hidden = !pose;
   document.getElementById("map-front").innerHTML = buildBody("front", ex, false);
   document.getElementById("map-back").innerHTML = buildBody("back", ex, false);
   document.getElementById("ex-legend").innerHTML = legendHtml(ex);
   var tech = "";
   for (var t2 = 0; t2 < ex.tech[lang].length; t2++) tech += "<li>" + esc(ex.tech[lang][t2]) + "</li>";
   document.getElementById("ex-tech").innerHTML = tech;
-  if (!setState[ex.id]) {
-    setState[ex.id] = [];
-    for (var s3 = 0; s3 < ex.sets; s3++) setState[ex.id].push({ done: false, reps: ex.reps, weight: "", rir: ex.rir });
+  var it = currentItem;
+  var key = (it ? "r:" : "lib:") + ex.id;
+  if (!setState[key]) {
+    setState[key] = [];
+    var n = it ? it.series : ex.sets, reps = it ? it.reps : ex.reps;
+    for (var s3 = 0; s3 < n; s3++) setState[key].push({ done: false, reps: reps, weight: "", rir: ex.rir });
   }
-  renderSets(ex);
+  renderSets(key);
 }
-function openExercise(id, note) {
+function openExercise(id, note, item) {
   var ex = exById(id);
   if (!ex) return;
   currentEx = ex;
+  currentItem = item || null;
   fillExercise(ex);
   document.getElementById("ex-load-note").textContent = T(note || "load_note");
   goTo("ejercicio");
 }
 
-function renderSets(ex) {
-  var rows = setState[ex.id];
+function renderSets(key) {
+  var rows = setState[key];
   var html = "";
   for (var i = 0; i < rows.length; i++) {
     var r = rows[i];
@@ -395,31 +529,39 @@ function renderSets(ex) {
   var inputs = body.querySelectorAll("input");
   for (var a = 0; a < inputs.length; a++) {
     inputs[a].addEventListener("change", function () {
-      setState[ex.id][parseInt(this.getAttribute("data-set"), 10)][this.getAttribute("data-field")] = this.value;
+      setState[key][parseInt(this.getAttribute("data-set"), 10)][this.getAttribute("data-field")] = this.value;
     });
   }
   var btns = body.querySelectorAll("[data-setbtn]");
   for (var b = 0; b < btns.length; b++) {
     btns[b].addEventListener("click", function () {
       var idx = parseInt(this.getAttribute("data-setbtn"), 10);
-      setState[ex.id][idx].done = !setState[ex.id][idx].done;
-      renderSets(ex);
+      setState[key][idx].done = !setState[key][idx].done;
+      renderSets(key);
     });
   }
 }
 
-var mapExId = EXERCISES[0].id;
+/* ---------- Mapa muscular (ejercicios del entreno elegido) ---------- */
+var mapExId = null;
 function centerSelectedChip() {
   var wrap = document.getElementById("map-chips");
   var sel = wrap.querySelector('[aria-pressed="true"]');
   if (sel && wrap.clientWidth) wrap.scrollLeft = Math.max(0, sel.offsetLeft - (wrap.clientWidth - sel.offsetWidth) / 2);
 }
+function mapList() {
+  var r = currentRoutine();
+  var list = r ? r.ejercicios.map(function (it) { return exById(it.id); }) : EXERCISES.slice(0, 5);
+  if (mapExId && list.indexOf(exById(mapExId)) < 0 && exById(mapExId)) list = [exById(mapExId)].concat(list);
+  return list;
+}
 function renderMuscleMap() {
-  var ex = exById(mapExId) || EXERCISES[0];
+  var list = mapList();
+  var ex = exById(mapExId) || list[0] || EXERCISES[0];
   mapExId = ex.id;
   var chips = "";
-  for (var c = 0; c < EXERCISES.length; c++) {
-    chips += '<button type="button" class="chip" data-mex="' + EXERCISES[c].id + '" aria-pressed="' + (EXERCISES[c].id === ex.id ? "true" : "false") + '">' + esc(EXERCISES[c].name[lang]) + "</button>";
+  for (var c = 0; c < list.length; c++) {
+    chips += '<button type="button" class="chip" data-mex="' + list[c].id + '" aria-pressed="' + (list[c].id === ex.id ? "true" : "false") + '">' + esc(list[c].name[lang]) + "</button>";
   }
   var chipWrap = document.getElementById("map-chips");
   chipWrap.innerHTML = chips;
@@ -429,7 +571,9 @@ function renderMuscleMap() {
   }
   centerSelectedChip();
   document.getElementById("map-ex-name").textContent = ex.name[lang];
-  document.getElementById("map-pose").innerHTML = buildPose(ex);
+  var pose = buildPose(ex);
+  document.getElementById("map-pose").innerHTML = pose;
+  document.getElementById("map-pose-box").hidden = !pose;
   document.getElementById("map-front-big").innerHTML = buildBody("front", ex, true);
   document.getElementById("map-back-big").innerHTML = buildBody("back", ex, true);
   var tapPaths = document.querySelectorAll("#view-mapa [data-group]");
@@ -443,24 +587,38 @@ function renderMuscleMap() {
   document.getElementById("map-legend").innerHTML = legendHtml(ex);
   renderTapPanel();
 }
+/* Al tocar un músculo: todos los ejercicios de la biblioteca que lo trabajan. */
 function renderTapPanel() {
   var panel = document.getElementById("map-tap-panel");
   if (!tapGroup || !MUSCLES[tapGroup]) { panel.innerHTML = "<p>" + T("map_tap_hint") + "</p>"; return; }
-  var btns = "";
+  var prim = "", sec = "";
   for (var i = 0; i < EXERCISES.length; i++) {
     var ex = EXERCISES[i];
     var role = ex.primary.indexOf(tapGroup) >= 0 ? "p" : ex.secondary.indexOf(tapGroup) >= 0 ? "s" : "";
     if (!role) continue;
-    btns += '<button type="button" class="chip" data-tap-ex="' + ex.id + '">' + esc(ex.name[lang]) + " · " + T(role === "p" ? "primary_lbl" : "secondary_lbl") + "</button>";
+    var btn = '<button type="button" class="chip" data-tap-ex="' + ex.id + '">' + esc(ex.name[lang]) + "</button>";
+    if (role === "p") prim += btn; else sec += btn;
   }
-  panel.innerHTML = "<h4>" + esc(mName(tapGroup)) + "</h4>" + (btns ? '<div class="tap-ex">' + btns + "</div>" : "<p>" + T("map_tap_none") + "</p>");
+  var html = "<h4>" + esc(mName(tapGroup)) + "</h4>";
+  if (!prim && !sec) html += "<p>" + T("map_tap_none") + "</p>";
+  if (prim) html += '<p class="tap-lbl">' + T("primary_lbl") + '</p><div class="tap-ex">' + prim + "</div>";
+  if (sec) html += '<p class="tap-lbl">' + T("secondary_lbl") + '</p><div class="tap-ex">' + sec + "</div>";
+  panel.innerHTML = html;
   var exBtns = panel.querySelectorAll("[data-tap-ex]");
   for (var b = 0; b < exBtns.length; b++) {
     exBtns[b].addEventListener("click", function () { openExercise(this.getAttribute("data-tap-ex")); });
   }
 }
-document.getElementById("map-open-ex").addEventListener("click", function () { openExercise(mapExId); });
-document.getElementById("express-btn").addEventListener("click", function () { openExercise(EXERCISES[0].id, "express_note"); });
+document.getElementById("map-open-ex").addEventListener("click", function () {
+  var r = currentRoutine(), it = null;
+  if (r) for (var i = 0; i < r.ejercicios.length; i++) if (r.ejercicios[i].id === mapExId) it = r.ejercicios[i];
+  openExercise(mapExId, null, it);
+});
+document.getElementById("express-btn").addEventListener("click", function () {
+  var r = currentRoutine();
+  if (r) openExercise(r.ejercicios[0].id, "express_note", r.ejercicios[0]);
+  else openExercise(EXERCISES[0].id, "express_note");
+});
 
 /* ---------- Nutrición ---------- */
 function renderNutrition() {
@@ -690,6 +848,8 @@ function renderAll() {
   renderServices("nails-services", "manicura", 3, "nails-tbc");
   renderServices("train-services", "entrenamiento", 2, "train-tbc");
   renderExList();
+  renderTodayNote();
+  renderLibrary();
   renderMuscleMap();
   renderNutrition();
   renderPortfolio();

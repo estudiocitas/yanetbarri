@@ -125,6 +125,19 @@ Para **Yanet**: nombre "Yanet …", iniciales, su WhatsApp con +55 e "Idioma con
 - **Bloquear días u horarios**: "Horario" → "Bloquear". El motivo solo lo ve ella.
 - **Clientas** (alergias, objetivos, notas): pestaña "Clientas". Es privado y nunca se publica.
 
+## Apariencia y entrenos (desde el panel)
+
+```
+Apariencia: panel → "Mi página" → tarjeta "Apariencia" → elige uno de los
+5 temas → "Publicar cambios". Cada clienta también puede cambiar los colores
+solo en su teléfono con el botón de la paleta (arriba en la página).
+
+Entrenos: panel → pestaña "Entrenos" → "Empezar con los de ejemplo" o
+"Nuevo entreno" → ponle nombre, marca los días, añade ejercicios de la
+biblioteca (39) con series y repeticiones → "Publicar cambios".
+Si no publicas entrenos, las clientas ven 4 entrenos de ejemplo.
+```
+
 ## Instalar como app
 
 ```

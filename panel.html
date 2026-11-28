@@ -69,11 +69,14 @@
       .card > p, .hint { color: var(--ink-soft); font-size: 14.5px; margin: 4px 0 0; }
       .field { margin-top: 12px; }
       .field label, .lbl { display: block; font-weight: 800; font-size: 14px; margin-bottom: 6px; }
-      .field input[type="text"], .field input[type="tel"], .field input[type="date"], .field input[type="password"], .field input[type="search"], .field select, .field textarea {
+      .field input[type="text"], .field input[type="tel"], .field input[type="number"], .field input[type="date"], .field input[type="password"], .field input[type="search"], .field select, .field textarea {
         width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink);
       }
       .field textarea { min-height: 96px; resize: vertical; }
       .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .row3 { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 8px; }
+      .row2 > *, .row3 > * { min-width: 0; }
+      .row3 .field label { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       @media (max-width: 480px) { .row2 { grid-template-columns: 1fr; } }
       .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; padding: 0 20px; font-weight: 800; cursor: pointer; border: 0; background: var(--brand); color: var(--brand-ink); text-decoration: none; }
       .btn.gold { background: var(--accent); color: var(--on-accent); }
@@ -126,6 +129,7 @@
     </div>
     <div class="toast" id="p-toast" role="status" aria-live="polite" hidden></div>
     <script src="contenido.js"></script>
+    <script src="ejercicios.js"></script>
     <script src="textos-panel.js"></script>
     <script src="panel.js"></script>
   </body>

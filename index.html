@@ -395,6 +395,11 @@
       .tap-panel h4 { margin: 0 0 10px; font-size: 19px; }
       .tap-panel p { margin: 0; color: var(--ink-soft); font-size: 14.5px; }
       .tap-ex { display: flex; flex-wrap: wrap; gap: 9px; }
+      .tap-lbl { margin: 10px 0 6px; font-size: 12.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+      .chip-days { font-weight: 600; opacity: 0.8; font-size: 12px; margin-left: 4px; }
+      .actions-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+      .lib-search { width: 100%; min-height: 2.9rem; padding: 10px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--ink); font: inherit; }
+      .empty-note { color: var(--muted); margin: 14px 2px; }
       .map-credit { margin-top: 14px; font-size: 12.5px; color: var(--muted); }
       .legend h4 { margin: 14px 0 6px; font-size: 12.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); font-family: "Manrope", sans-serif; font-weight: 800; }
       .legend h4:first-child { margin-top: 0; }
@@ -628,6 +633,16 @@
             </span>
             <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
           </button>
+          <button type="button" class="navcard" data-goto="biblioteca">
+            <span class="ic">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5v5M20.5 9.5v5M6.5 7v10M17.5 7v10M6.5 12h11"/></svg>
+            </span>
+            <span>
+              <h3 data-i18n="lib_h">Biblioteca de ejercicios</h3>
+              <p data-i18n="nav_lib_d">Busca por nombre o por grupo muscular</p>
+            </span>
+            <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
+          </button>
           <button type="button" class="navcard" data-goto="reservar">
             <span class="ic green">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M9.5 15.2l2 2 3.4-3.6"/></svg>
@@ -659,7 +674,7 @@
             </span>
           </div>
           <div class="week-dots" id="week-dots" aria-hidden="true"></div>
-          <p class="note" data-i18n="today_note">Hoy toca Full body: bisagra + empuje. Cinco ejercicios, unos 50 minutos.</p>
+          <p class="note" id="today-note"></p>
           <button type="button" class="go" data-goto="entrenamiento">
             <span data-i18n="today_go">Ver el entreno de hoy</span>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
@@ -694,9 +709,10 @@
 
         <section class="card">
           <div class="today-head">
-            <h3 data-i18n="wod_h">Entreno de hoy · Full body</h3>
-            <span class="tbc" data-i18n="wod_meta">5 ejercicios · ±50 min</span>
+            <h3 id="wod-title">Entreno de hoy</h3>
+            <span class="tbc" id="wod-meta"></span>
           </div>
+          <div class="chips chips-scroll" id="routine-chips" aria-label="Entrenos"></div>
           <div id="ex-list"></div>
           <div class="express">
             <div>
@@ -705,7 +721,10 @@
             </div>
             <button type="button" class="btn ghost" id="express-btn" data-i18n="express_btn">Empezar express</button>
           </div>
-          <button type="button" class="btn ghost" data-goto="mapa" style="margin-top:14px" data-i18n="nav_map_t">Mapa muscular</button>
+          <div class="actions-row">
+            <button type="button" class="btn" data-goto="biblioteca" id="lib-btn">Ver todos los ejercicios</button>
+            <button type="button" class="btn ghost" data-goto="mapa" data-i18n="nav_map_t">Mapa muscular</button>
+          </div>
         </section>
 
         <section class="card">
@@ -752,7 +771,7 @@
         </div>
         <section class="card">
           <h3 data-i18n="ex_map_h">Técnica y mapa muscular</h3>
-          <figure class="pose-box">
+          <figure class="pose-box" id="ex-pose-box">
             <div id="ex-pose"></div>
             <figcaption data-i18n="pose_cap">La figura, en la posición del ejercicio</figcaption>
           </figure>
@@ -802,6 +821,19 @@
         </section>
       </main>
 
+      <!-- ================= BIBLIOTECA ================= -->
+      <main class="view" id="view-biblioteca">
+        <div class="sec-head">
+          <h2 data-i18n="lib_h">Biblioteca de ejercicios</h2>
+          <p data-i18n="lib_intro">Busca un ejercicio o filtra por grupo muscular.</p>
+        </div>
+        <section class="card">
+          <input type="search" class="lib-search" id="lib-search" autocomplete="off" />
+          <div class="chips chips-scroll" id="lib-cats" style="margin-top:12px"></div>
+          <div id="lib-list" style="margin-top:6px"></div>
+        </section>
+      </main>
+
       <!-- ================= MAPA MUSCULAR ================= -->
       <main class="view" id="view-mapa">
         <div class="sec-head">
@@ -814,7 +846,7 @@
             <div class="chips chips-scroll" id="map-chips"></div>
           </div>
           <h3 id="map-ex-name" style="margin-top:20px">Ejercicio</h3>
-          <figure class="pose-box">
+          <figure class="pose-box" id="map-pose-box">
             <div id="map-pose"></div>
             <figcaption data-i18n="pose_cap">La figura, en la posición del ejercicio</figcaption>
           </figure>
@@ -928,6 +960,7 @@
     <script src="mapa-cuerpo.js"></script>
     <script src="textos.js"></script>
     <script src="contenido.js"></script>
+    <script src="ejercicios.js"></script>
     <script src="app.js"></script>
   </body>
 </html>
