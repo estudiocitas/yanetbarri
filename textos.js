@@ -5,6 +5,16 @@
    cambiando solo los datos desde el panel. */
 var I18N = {
   es: {
+    nav_svc_t: "Servicios", nav_svc_d: "Todo lo que ofrece, con precio y duración",
+    svc_h: "Servicios", svc_intro: "Aquí tienes los servicios de {n} con su precio y duración.", svc_intro_tbc: "El catálogo de {n} se está completando: en cuanto estén los precios, aparecen aquí.",
+    svc_care_h: "Antes de tu cita", svc_care_p: "Llega unos minutos antes y, si quieres un diseño o un estilo concreto, trae una foto.",
+    loy_h: "Tarjeta de sellos", loy_intro: "Cada visita suma un sello. Al completar la tarjeta, te llevas tu premio.",
+    loy_nav_t: "Tarjeta de sellos", loy_nav_d: "Llevas {s} de {m} sellos", loy_nav_d_none: "Suma sellos y gana un premio",
+    loy_prize_default: "Un servicio gratis", loy_rule_default: "Recibes un sello por cada visita.",
+    loy_card_of: "Tarjeta de {cn}", loy_left: "Te faltan {k} sellos para:", loy_ready: "¡Completaste tu tarjeta! Tu premio:",
+    loy_how_h: "Cómo funciona", loy_rewards: "Premios ya canjeados: {c}", loy_get: "Pídele tu tarjeta personal en tu próxima visita: son {m} sellos.",
+    loy_update_note: "Los sellos nuevos aparecen cuando se actualiza la página tras tu visita.", loy_forget: "Quitar esta tarjeta de este teléfono",
+    loy_notfound: "Esta tarjeta todavía no está activa. Vuelve a abrir el enlace un poco más tarde.",
     lang_name: "Español",
     brand_sub: "Manicura · Entrenamiento",
     back: "Volver",
@@ -121,6 +131,16 @@ var I18N = {
   },
 
   en: {
+    nav_svc_t: "Services", nav_svc_d: "Everything offered, with price and duration",
+    svc_h: "Services", svc_intro: "Here are {n}'s services with their price and duration.", svc_intro_tbc: "{n}'s catalog is being completed: prices will appear here soon.",
+    svc_care_h: "Before your appointment", svc_care_p: "Arrive a few minutes early and, if you want a specific design or style, bring a photo.",
+    loy_h: "Stamp card", loy_intro: "Every visit adds a stamp. Complete the card and get your reward.",
+    loy_nav_t: "Stamp card", loy_nav_d: "You have {s} of {m} stamps", loy_nav_d_none: "Collect stamps and win a reward",
+    loy_prize_default: "A free service", loy_rule_default: "You get one stamp per visit.",
+    loy_card_of: "{cn}'s card", loy_left: "{k} more stamps for:", loy_ready: "Card complete! Your reward:",
+    loy_how_h: "How it works", loy_rewards: "Rewards already redeemed: {c}", loy_get: "Ask for your personal card on your next visit: it takes {m} stamps.",
+    loy_update_note: "New stamps show up when the page is updated after your visit.", loy_forget: "Remove this card from this phone",
+    loy_notfound: "This card isn't active yet. Open the link again a bit later.",
     lang_name: "English",
     brand_sub: "Nails · Personal training",
     back: "Back",
@@ -237,6 +257,16 @@ var I18N = {
   },
 
   pt: {
+    nav_svc_t: "Serviços", nav_svc_d: "Tudo o que oferece, com preço e duração",
+    svc_h: "Serviços", svc_intro: "Aqui estão os serviços de {n} com preço e duração.", svc_intro_tbc: "O catálogo de {n} está sendo completado: os preços aparecem aqui em breve.",
+    svc_care_h: "Antes do seu horário", svc_care_p: "Chegue alguns minutos antes e, se quiser um design ou estilo específico, traga uma foto.",
+    loy_h: "Cartão fidelidade", loy_intro: "Cada visita vale um selo. Complete o cartão e ganhe seu prêmio.",
+    loy_nav_t: "Cartão fidelidade", loy_nav_d: "Você tem {s} de {m} selos", loy_nav_d_none: "Junte selos e ganhe um prêmio",
+    loy_prize_default: "Um serviço grátis", loy_rule_default: "Você ganha um selo a cada visita.",
+    loy_card_of: "Cartão de {cn}", loy_left: "Faltam {k} selos para:", loy_ready: "Cartão completo! Seu prêmio:",
+    loy_how_h: "Como funciona", loy_rewards: "Prêmios já resgatados: {c}", loy_get: "Peça seu cartão pessoal na próxima visita: são {m} selos.",
+    loy_update_note: "Os selos novos aparecem quando a página é atualizada depois da sua visita.", loy_forget: "Tirar este cartão deste celular",
+    loy_notfound: "Este cartão ainda não está ativo. Abra o link de novo um pouco mais tarde.",
     lang_name: "Português",
     brand_sub: "Manicure · Treino",
     back: "Voltar",

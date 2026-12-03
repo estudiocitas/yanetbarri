@@ -1,6 +1,16 @@
 /* Textos del panel de la profesional en español, inglés y portugués. */
 var P18N = {
   es: {
+    cat_h: "Tipos de servicio", cat_p: "Elige qué ofreces: manicura, masajes, cejas, piel… Cada tipo aparece en tu página con sus servicios y precios, y tus clientas lo pueden reservar.",
+    cat_type: "Tipo", cat_add: "Añadir tipo de servicio", cat_name: "Nombre que verán (opcional)", cat_remove: "Quitar este tipo",
+    cat_last: "Debe quedar al menos un tipo de servicio.", cat_del_q: "¿Quitar este tipo y todos sus servicios?",
+    loy_h: "Tarjeta de sellos", loy_p: "Premia a tus clientas fieles: cada visita les das un sello y, al completar la tarjeta, reciben el premio que tú decidas.",
+    loy_on: "Activar tarjeta de sellos", loy_off: "Desactivar tarjeta de sellos", loy_meta: "Sellos para ganar el premio (2 a 20)",
+    loy_prize: "Premio", loy_prize_ph: "Ej.: una manicura gratis", loy_rule: "Cómo se gana un sello", loy_rule_ph: "Ej.: un sello por cada visita",
+    loy_how: "Cómo usarla: en cada clienta toca «Crear tarjeta», envíale su enlace por WhatsApp y, tras cada visita, toca «+1 sello» y publica.",
+    loy_create: "Crear tarjeta de sellos", loy_count: "Premios canjeados", loy_stamp: "sello", loy_redeem: "Canjear premio", loy_send: "Enviar por WhatsApp",
+    loy_added: "Sello añadido", loy_removed: "Sello quitado", loy_redeem_q: "¿Entregaste el premio? La tarjeta vuelve a empezar desde cero.", loy_redeemed: "Premio canjeado. Recuerda publicar.",
+    loy_wa_msg: "¡Hola, {n}! Esta es tu tarjeta de sellos. Guárdala: cada visita suma un sello hasta tu premio.",
     title: "Mi panel",
     err_h: "Esta pestaña no se pudo mostrar", err_p: "Tus datos siguen guardados. Toca «Volver a cargar». Si sigue igual, manda una captura de esta pantalla.", err_reload: "Volver a cargar", err_missing: "Faltan archivos",
     tab_train: "Entrenos",
@@ -114,6 +124,16 @@ var P18N = {
   },
 
   en: {
+    cat_h: "Service types", cat_p: "Choose what you offer: nails, massages, brows, skin… Each type shows on your page with its services and prices, and clients can book it.",
+    cat_type: "Type", cat_add: "Add service type", cat_name: "Name clients will see (optional)", cat_remove: "Remove this type",
+    cat_last: "At least one service type must remain.", cat_del_q: "Remove this type and all its services?",
+    loy_h: "Stamp card", loy_p: "Reward loyal clients: give a stamp each visit and, when the card is full, they get the reward you choose.",
+    loy_on: "Turn on stamp card", loy_off: "Turn off stamp card", loy_meta: "Stamps to earn the reward (2 to 20)",
+    loy_prize: "Reward", loy_prize_ph: "E.g. a free manicure", loy_rule: "How to earn a stamp", loy_rule_ph: "E.g. one stamp per visit",
+    loy_how: "How to use it: on each client tap “Create card”, send her the link on WhatsApp and, after each visit, tap “+1 stamp” and publish.",
+    loy_create: "Create stamp card", loy_count: "Rewards redeemed", loy_stamp: "stamp", loy_redeem: "Redeem reward", loy_send: "Send on WhatsApp",
+    loy_added: "Stamp added", loy_removed: "Stamp removed", loy_redeem_q: "Did you give the reward? The card starts again from zero.", loy_redeemed: "Reward redeemed. Remember to publish.",
+    loy_wa_msg: "Hi {n}! Here is your stamp card. Keep it: every visit adds a stamp towards your reward.",
     title: "My panel",
     err_h: "This tab could not be shown", err_p: "Your data is still saved. Tap “Reload”. If it stays the same, send a screenshot of this screen.", err_reload: "Reload", err_missing: "Missing files",
     tab_train: "Workouts",
@@ -221,6 +241,16 @@ var P18N = {
   },
 
   pt: {
+    cat_h: "Tipos de serviço", cat_p: "Escolha o que você oferece: manicure, massagens, sobrancelhas, pele… Cada tipo aparece na sua página com serviços e preços, e as clientes podem agendar.",
+    cat_type: "Tipo", cat_add: "Adicionar tipo de serviço", cat_name: "Nome que verão (opcional)", cat_remove: "Remover este tipo",
+    cat_last: "Precisa ficar pelo menos um tipo de serviço.", cat_del_q: "Remover este tipo e todos os seus serviços?",
+    loy_h: "Cartão fidelidade", loy_p: "Recompense clientes fiéis: a cada visita você dá um selo e, ao completar o cartão, elas ganham o prêmio que você escolher.",
+    loy_on: "Ativar cartão fidelidade", loy_off: "Desativar cartão fidelidade", loy_meta: "Selos para ganhar o prêmio (2 a 20)",
+    loy_prize: "Prêmio", loy_prize_ph: "Ex.: uma manicure grátis", loy_rule: "Como ganhar um selo", loy_rule_ph: "Ex.: um selo a cada visita",
+    loy_how: "Como usar: em cada cliente toque em “Criar cartão”, mande o link pelo WhatsApp e, depois de cada visita, toque em “+1 selo” e publique.",
+    loy_create: "Criar cartão fidelidade", loy_count: "Prêmios resgatados", loy_stamp: "selo", loy_redeem: "Resgatar prêmio", loy_send: "Enviar pelo WhatsApp",
+    loy_added: "Selo adicionado", loy_removed: "Selo removido", loy_redeem_q: "Você entregou o prêmio? O cartão recomeça do zero.", loy_redeemed: "Prêmio resgatado. Lembre de publicar.",
+    loy_wa_msg: "Oi, {n}! Este é o seu cartão fidelidade. Guarde: cada visita vale um selo até o seu prêmio.",
     title: "Meu painel",
     err_h: "Esta aba não pôde ser mostrada", err_p: "Seus dados continuam salvos. Toque em “Recarregar”. Se continuar igual, mande uma captura desta tela.", err_reload: "Recarregar", err_missing: "Faltam arquivos",
     tab_train: "Treinos",

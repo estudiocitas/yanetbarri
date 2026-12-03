@@ -1,7 +1,7 @@
 /* Guarda la página en el teléfono para que abra aunque internet esté
    lento o caído. Las páginas y datos.json se piden primero a internet
    (para tener lo último) y, si no hay conexión, se usa la copia guardada. */
-var CACHE = "app-v6:" + self.registration.scope;
+var CACHE = "app-v7:" + self.registration.scope;
 var BASE = [
   "./", "index.html", "datos.json", "manifest.webmanifest",
   "app.js", "textos.js", "contenido.js", "ejercicios.js", "mapa-cuerpo.js",

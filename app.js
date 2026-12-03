@@ -208,10 +208,16 @@ function renderWeekDots() {
   document.getElementById("week-dots").innerHTML = html;
 }
 
-/* ---------- Servicios ---------- */
-function servList(cat) { return (DATA.servicios && DATA.servicios[cat]) || []; }
-function renderServices(elId, cat, tbcCount, tbcId) {
-  var list = servList(cat);
+/* ---------- Servicios (por categorías que elige la dueña) ---------- */
+function categorias() { return categoriasDe(DATA); }
+function catName(c) { return tx(c.nombre) || (catTipo(c.tipo)[lang] || catTipo(c.tipo).es); }
+function catById(id) { var cs = categorias(); for (var i = 0; i < cs.length; i++) if (cs[i].id === id) return cs[i]; return null; }
+function servList(tipo) {
+  var cs = categorias(), out = [];
+  for (var i = 0; i < cs.length; i++) if (cs[i].tipo === tipo) out = out.concat(cs[i].servicios || []);
+  return out;
+}
+function svcRowsHtml(list, tbcCount) {
   var html = "";
   if (list.length) {
     for (var i = 0; i < list.length; i++) {
@@ -227,8 +233,27 @@ function renderServices(elId, cat, tbcCount, tbcId) {
         '</span><span class="smeta">' + T("svc_tbc_meta") + "</span></div>";
     }
   }
-  document.getElementById(elId).innerHTML = html;
-  document.getElementById(tbcId).hidden = list.length > 0;
+  return html;
+}
+/* Página "Servicios": una tarjeta por cada categoría (manicura, masajes…). */
+function renderAllServices() {
+  var cs = categorias(), html = "", any = false;
+  for (var i = 0; i < cs.length; i++) {
+    var c = cs[i], list = c.servicios || [];
+    if (list.length) any = true;
+    html += '<section class="card svc-cat"><h3><span class="cat-ic" aria-hidden="true">' + catTipo(c.tipo).ic + "</span> " + esc(catName(c)) + "</h3>" + svcRowsHtml(list, 2) +
+      (list.length ? "" : '<p style="margin:14px 0 0"><span class="tbc">' + esc(T("tbc")) + "</span></p>") + "</section>";
+  }
+  byId("svc-cats").innerHTML = html;
+  var hasTrain = servList("entrenamiento").length > 0 || cs.some(function (c) { return c.tipo === "entrenamiento"; });
+  var tn = document.querySelectorAll('.navgrid [data-goto="entrenamiento"], .navgrid [data-goto="biblioteca"]');
+  for (var t = 0; t < tn.length; t++) tn[t].hidden = !hasTrain;
+  byId("nails-intro").textContent = T(any ? "svc_intro" : "svc_intro_tbc");
+}
+function renderServices(elId, tipo, tbcCount, tbcId) {
+  var list = servList(tipo);
+  byId(elId).innerHTML = svcRowsHtml(list, tbcCount);
+  byId(tbcId).hidden = list.length > 0;
 }
 
 /* ---------- Mapa muscular ---------- */
@@ -690,23 +715,16 @@ function dayOpen(d) {
 function renderServiceSelect() {
   var sel = document.getElementById("book-service");
   var prev = sel.value;
-  var nails = servList("manicura"), train = servList("entrenamiento");
-  var html = "";
-  if (nails.length || train.length) {
-    function group(label, cat, list, generic) {
-      var h = '<optgroup label="' + esc(T(label)) + '">';
-      if (!list.length) h += '<option value="' + generic + '">' + esc(T(generic === "nails" ? "opt_nails" : "opt_train")) + "</option>";
-      for (var i = 0; i < list.length; i++) {
-        var sv = list[i];
-        h += '<option value="' + cat + ":" + i + '">' + esc(tx(sv.nombre) || T("svc_tbc_name")) + (sv.precio ? " · " + esc(sv.precio) : "") + "</option>";
-      }
-      return h + "</optgroup>";
+  var cs = categorias(), html = "";
+  for (var c = 0; c < cs.length; c++) {
+    var cat = cs[c], list = cat.servicios || [];
+    html += '<optgroup label="' + esc(catTipo(cat.tipo).ic + " " + catName(cat)) + '">';
+    if (!list.length) html += '<option value="' + esc(cat.id) + ':">' + esc(catName(cat)) + "</option>";
+    for (var i = 0; i < list.length; i++) {
+      var sv = list[i];
+      html += '<option value="' + esc(cat.id) + ":" + i + '">' + esc(tx(sv.nombre) || T("svc_tbc_name")) + (sv.precio ? " · " + esc(sv.precio) : "") + "</option>";
     }
-    html += group("grp_nails", "manicura", nails, "nails");
-    html += group("grp_train", "entrenamiento", train, "training");
-    html += '<optgroup label="' + esc(T("grp_other")) + '"><option value="both">' + esc(T("opt_both")) + "</option></optgroup>";
-  } else {
-    html = '<option value="nails">' + esc(T("opt_nails")) + '</option><option value="training">' + esc(T("opt_train")) + '</option><option value="both">' + esc(T("opt_both")) + "</option>";
+    html += "</optgroup>";
   }
   sel.innerHTML = html;
   if (prev && sel.querySelector('option[value="' + prev + '"]')) sel.value = prev;
@@ -794,16 +812,11 @@ function updateMessage() {
     return;
   }
   var dateStr = selectedDate.toLocaleDateString(T("months_locale"), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  var svcWord, cat;
-  if (val.indexOf(":") > 0) {
-    var parts = val.split(":");
-    var sv = servList(parts[0])[parseInt(parts[1], 10)];
-    svcWord = '"' + (sv ? tx(sv.nombre) : "") + '"';
-    cat = parts[0] === "manicura" ? "nails" : "training";
-  } else {
-    cat = val;
-    svcWord = val === "nails" ? T("svc_word_nails") : val === "training" ? T("svc_word_train") : T("svc_word_both");
-  }
+  var parts = String(val || "").split(":");
+  var catObj = catById(parts[0]);
+  var cat = catObj ? catObj.id : "otro";
+  var sv = catObj && parts[1] !== "" && parts[1] !== undefined ? (catObj.servicios || [])[parseInt(parts[1], 10)] : null;
+  var svcWord = '"' + (sv ? tx(sv.nombre) : catObj ? catName(catObj) : "") + '"';
   var slot = slotById(selectedSlot);
   var code = "#R " + dateKey(selectedDate) + " " + selectedSlot + " " + cat;
   box.value = T("msg_hello") + " " + name + ". " + T("msg_want") + " " + svcWord + " " + T("msg_on") + " " + dateStr + ", " +
@@ -840,14 +853,81 @@ function renderInfo() {
   document.getElementById("info-card").hidden = !html;
 }
 
+/* ---------- Tarjeta de sellos (fidelidad) ----------
+   La dueña crea la tarjeta de cada clienta en su panel y le manda un enlace
+   con #tarjeta=CÓDIGO. Los sellos se publican en datos.json solo con ese
+   código (sin nombres); el nombre viaja en el enlace y se queda en el
+   teléfono de la clienta. */
+var myCard = null;
+var openCardOnStart = false;
+function loyalty() {
+  var f = DATA.fidelidad || {};
+  return { activa: !!f.activa, meta: Math.min(20, Math.max(2, parseInt(f.meta, 10) || 10)), premio: f.premio || {}, regla: f.regla || {} };
+}
+function readCardFromHash() {
+  var h = String(location.hash || "").replace(/^#/, "");
+  if (!h) return null;
+  var params = {};
+  h.split("&").forEach(function (kv) {
+    var p = kv.split("=");
+    try { params[decodeURIComponent(p[0])] = decodeURIComponent((p[1] || "").replace(/\+/g, " ")); } catch (e) {}
+  });
+  if (params.tarjeta && /^[A-Za-z0-9]{4,20}$/.test(params.tarjeta)) return { id: params.tarjeta, n: String(params.n || "").slice(0, 40) };
+  return null;
+}
+var GIFT_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="8.5" width="17" height="12" rx="1.5"/><path d="M2.5 8.5h19v4h-19zM12 8.5v12M12 8.5c-1.5-3.5-5.5-4-5.5-1.5 0 1.5 2.5 1.5 5.5 1.5zM12 8.5c1.5-3.5 5.5-4 5.5-1.5 0 1.5-2.5 1.5-5.5 1.5z"/></svg>';
+var CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function renderLoyalty() {
+  var L = loyalty();
+  var nav = byId("nav-loyalty");
+  var card = myCard ? (DATA.tarjetas || {})[myCard.id] : null;
+  nav.hidden = !(L.activa || (myCard && card));
+  byId("loy-nav-t").textContent = T("loy_nav_t");
+  byId("loy-nav-d").textContent = card ? fillTpl("loy_nav_d", { s: Math.min(card.s || 0, L.meta), m: L.meta }) : T("loy_nav_d_none");
+  var premio = tx(L.premio) || T("loy_prize_default");
+  var regla = tx(L.regla) || T("loy_rule_default");
+  var html = "";
+  if (myCard && card) {
+    var s = Math.max(0, Math.min(parseInt(card.s, 10) || 0, L.meta));
+    var dots = "";
+    for (var i = 0; i < L.meta; i++) {
+      var on = i < s, last = i === L.meta - 1;
+      dots += '<span class="stamp' + (on ? " on" : "") + (last ? " gift" : "") + '">' + (on ? CHECK_SVG : last ? GIFT_SVG : "") + "</span>";
+    }
+    var ready = s >= L.meta;
+    html = '<div class="stamp-card">' +
+      '<div class="sc-top"><span class="sc-mono">' + esc(marca().iniciales || "") + '</span><span class="sc-biz">' + esc(marca().nombre || "") + '</span><span class="sc-count">' + s + " / " + L.meta + "</span></div>" +
+      '<div class="sc-name">' + esc(myCard.n ? fillTpl("loy_card_of", { cn: myCard.n }) : T("loy_h")) + "</div>" +
+      '<div class="stamps">' + dots + "</div>" +
+      '<div class="sc-prize">' + (ready ? esc(T("loy_ready")) : esc(fillTpl("loy_left", { k: L.meta - s }))) + "<br><strong>" + esc(premio) + "</strong></div>" +
+      "</div>" +
+      '<section class="card"><h3>' + esc(T("loy_how_h")) + "</h3><p>" + esc(regla) + "</p>" +
+      (card.c ? "<p>" + esc(fillTpl("loy_rewards", { c: card.c })) + "</p>" : "") +
+      '<p class="hint-sm">' + esc(T("loy_update_note")) + '</p><button type="button" class="btn ghost small" id="loy-forget">' + esc(T("loy_forget")) + "</button></section>";
+  } else if (myCard && !card) {
+    html = '<section class="card"><h3>' + esc(T("loy_h")) + "</h3><p>" + esc(T("loy_notfound")) + '</p><button type="button" class="btn ghost small" id="loy-forget">' + esc(T("loy_forget")) + "</button></section>";
+  } else {
+    var ex = "";
+    for (var k = 0; k < L.meta; k++) ex += '<span class="stamp' + (k < 3 ? " on" : "") + (k === L.meta - 1 ? " gift" : "") + '">' + (k < 3 ? CHECK_SVG : k === L.meta - 1 ? GIFT_SVG : "") + "</span>";
+    html = '<div class="stamp-card demo"><div class="sc-top"><span class="sc-mono">' + esc(marca().iniciales || "") + '</span><span class="sc-biz">' + esc(marca().nombre || "") + '</span><span class="sc-count">3 / ' + L.meta + '</span></div><div class="stamps">' + ex + '</div><div class="sc-prize"><strong>' + esc(premio) + "</strong></div></div>" +
+      '<section class="card"><h3>' + esc(T("loy_how_h")) + "</h3><p>" + esc(regla) + "</p><p>" + esc(fillTpl("loy_get", { m: L.meta })) + "</p></section>";
+  }
+  byId("loy-card").innerHTML = html;
+  var fg = document.getElementById("loy-forget");
+  if (fg) fg.addEventListener("click", function () {
+    try { localStorage.removeItem("mi-tarjeta:" + SITE); } catch (e) {}
+    myCard = null;
+    if (location.hash) history.replaceState(null, "", location.pathname);
+    renderLoyalty();
+  });
+}
+
 /* ---------- Todo junto ---------- */
 function renderAll() {
   if (activeLangs().indexOf(lang) < 0) lang = activeLangs()[0];
   var steps = [
     applyTheme, renderThemeMenu, applyBrand, renderLangButtons, applyI18n,
-    function () { byId("nails-intro").textContent = T(servList("manicura").length ? "nails_intro" : "nails_intro_tbc"); },
-    renderWeekDots,
-    function () { renderServices("nails-services", "manicura", 3, "nails-tbc"); },
+    renderWeekDots, renderAllServices, renderLoyalty,
     function () { renderServices("train-services", "entrenamiento", 2, "train-tbc"); },
     renderExList, renderTodayNote, renderLibrary, renderMuscleMap, renderNutrition, renderPortfolio,
     renderServiceSelect, renderCalendar, renderSlots, renderInfo, updateMessage,
@@ -880,11 +960,15 @@ function ensureLibrary(done) {
 /* 1) Datos guardados en el teléfono (si hay) para abrir rápido y sin internet.
    2) Después, los datos frescos del sitio. */
 (function start() {
+  var fromHash = readCardFromHash();
+  if (fromHash) { store("mi-tarjeta", fromHash); myCard = fromHash; openCardOnStart = true; }
+  else myCard = load("mi-tarjeta");
   var cached = load("datos-cache");
   if (cached) setData(cached);
   var saved = load("idioma");
   lang = saved && LANGS.indexOf(saved) >= 0 ? saved : (marca().idiomaInicial || "es");
   renderAll();
+  if (openCardOnStart) goTo("tarjeta");
   ensureLibrary(renderAll);
   fetch("datos.json?v=" + Date.now(), { cache: "no-store" })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })

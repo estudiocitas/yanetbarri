@@ -127,3 +127,29 @@ var POSES = {
     '<circle cx="44" cy="99" r="9" class="pose-head"/>' +
     '<line x1="167" y1="131" x2="172" y2="139" class="pl" style="stroke-width:5"/>'
 };
+
+/* Tipos de servicio que la dueña puede añadir desde su panel
+   (manicura, masajes, cejas, piel…). Cada uno con su icono. */
+var CAT_TIPOS = [
+  { id: "manicura", ic: "💅", es: "Manicura", en: "Manicure", pt: "Manicure" },
+  { id: "pedicura", ic: "🦶", es: "Pedicura", en: "Pedicure", pt: "Pedicure" },
+  { id: "masajes", ic: "💆", es: "Masajes", en: "Massages", pt: "Massagens" },
+  { id: "cejas", ic: "👁️", es: "Cejas y pestañas", en: "Brows & lashes", pt: "Sobrancelhas e cílios" },
+  { id: "piel", ic: "✨", es: "Cuidado de la piel", en: "Skin care", pt: "Cuidados com a pele" },
+  { id: "depilacion", ic: "🌿", es: "Depilación", en: "Hair removal", pt: "Depilação" },
+  { id: "maquillaje", ic: "💄", es: "Maquillaje", en: "Makeup", pt: "Maquiagem" },
+  { id: "peluqueria", ic: "💇", es: "Peluquería", en: "Hair salon", pt: "Cabeleireiro" },
+  { id: "entrenamiento", ic: "🏋️", es: "Entrenamiento personal", en: "Personal training", pt: "Personal training" },
+  { id: "otro", ic: "⭐", es: "Otro servicio", en: "Other service", pt: "Outro serviço" }
+];
+function catTipo(id) { for (var i = 0; i < CAT_TIPOS.length; i++) if (CAT_TIPOS[i].id === id) return CAT_TIPOS[i]; return CAT_TIPOS[CAT_TIPOS.length - 1]; }
+/* Categorías de servicio publicadas; si los datos son de la versión
+   anterior (solo manicura y entrenamiento), se convierten aquí. */
+function categoriasDe(d) {
+  if (d && Array.isArray(d.categorias) && d.categorias.length) return d.categorias;
+  var sv = (d && d.servicios) || {};
+  return [
+    { id: "manicura", tipo: "manicura", nombre: {}, servicios: sv.manicura || [] },
+    { id: "entrenamiento", tipo: "entrenamiento", nombre: {}, servicios: sv.entrenamiento || [] }
+  ];
+}

@@ -11,8 +11,8 @@
     <link rel="icon" href="icon-192.png" />
     <link rel="apple-touch-icon" href="icon-192.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <link rel="stylesheet" href="fonts.css?v=6" />
-    <link rel="stylesheet" href="temas.css?v=6" />
+    <link rel="stylesheet" href="fonts.css?v=7" />
+    <link rel="stylesheet" href="temas.css?v=7" />
     <style>
       :root {
         color-scheme: light dark;
@@ -107,6 +107,12 @@
       .svc-item { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 12px; margin-top: 10px; background: var(--surface-2); }
       .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 999px; font-weight: 700; font-size: 14.5px; box-shadow: 0 8px 24px rgba(0,0,0,.25); max-width: calc(100% - 32px); text-align: center; z-index: 50; }
       .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 12px; }
+      .loy-box { margin-top: 10px; padding: 10px 12px; border: 1.5px dashed var(--line); border-radius: var(--radius-md); background: var(--surface-2); }
+      .loy-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+      .ldots { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+      .ldot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); }
+      .ldot.on { background: var(--gold, #c9a24a); border-color: var(--gold, #c9a24a); }
+      a.btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
       .theme-btn { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); color: var(--ink); cursor: pointer; text-align: left; font-weight: 700; font-size: 14px; }
       .theme-btn[aria-pressed="true"] { border: 2.5px solid var(--brand); background: var(--surface); }
       .theme-sw { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%; border: 2px solid; display: grid; place-items: center; font-family: "Marcellus", Georgia, serif; font-size: 13px; }
@@ -128,9 +134,9 @@
       <main id="p-main"></main>
     </div>
     <div class="toast" id="p-toast" role="status" aria-live="polite" hidden></div>
-    <script src="contenido.js?v=6"></script>
-    <script src="ejercicios.js?v=6"></script>
-    <script src="textos-panel.js?v=6"></script>
-    <script src="panel.js?v=6"></script>
+    <script src="contenido.js?v=7"></script>
+    <script src="ejercicios.js?v=7"></script>
+    <script src="textos-panel.js?v=7"></script>
+    <script src="panel.js?v=7"></script>
   </body>
 </html>

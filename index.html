@@ -10,8 +10,8 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icon-192.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <link rel="stylesheet" href="fonts.css?v=6" />
-    <link rel="stylesheet" href="temas.css?v=6" />
+    <link rel="stylesheet" href="fonts.css?v=7" />
+    <link rel="stylesheet" href="temas.css?v=7" />
     <style>
       :root {
         color-scheme: light dark;
@@ -395,6 +395,27 @@
       .tap-panel h4 { margin: 0 0 10px; font-size: 19px; }
       .tap-panel p { margin: 0; color: var(--ink-soft); font-size: 14.5px; }
       .tap-ex { display: flex; flex-wrap: wrap; gap: 9px; }
+      .cat-ic { font-size: 1.15em; margin-right: 2px; }
+      .svc-cat h3 { display: flex; align-items: center; gap: 6px; }
+      .hint-sm { color: var(--muted); font-size: 14px; }
+      .stamp-card {
+        margin-top: 18px; border-radius: 22px; padding: 20px 18px 18px; background: var(--hero-bg); color: var(--hero-text);
+        box-shadow: var(--hero-shadow); position: relative; overflow: hidden;
+      }
+      .stamp-card::after { content: ""; position: absolute; inset: 0; background-image: radial-gradient(var(--hero-dots) 1px, transparent 1px); background-size: 14px 14px; opacity: 0.5; pointer-events: none; }
+      .stamp-card > * { position: relative; z-index: 1; }
+      .stamp-card.demo { opacity: 0.9; }
+      .sc-top { display: flex; align-items: center; gap: 10px; }
+      .sc-mono { width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid var(--hero-ring); display: grid; place-items: center; font-family: "Marcellus", Georgia, serif; color: var(--hero-mono-ink); font-size: 14px; flex: 0 0 auto; }
+      .sc-biz { flex: 1; font-family: "Marcellus", Georgia, serif; font-size: 17px; color: var(--hero-title); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .sc-count { font-weight: 800; color: var(--hero-gold); font-size: 15px; }
+      .sc-name { margin: 14px 0 12px; font-size: 13px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--hero-gold); }
+      .stamps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+      .stamp { aspect-ratio: 1; border-radius: 50%; border: 2px dashed var(--hero-ring-soft); display: grid; place-items: center; color: var(--hero-ring); }
+      .stamp svg { width: 58%; height: 58%; }
+      .stamp.on { background: var(--hero-gold); border: 2px solid var(--hero-gold); color: rgba(0, 0, 0, 0.7); }
+      .sc-prize { margin-top: 14px; font-size: 14.5px; line-height: 1.45; }
+      .sc-prize strong { color: var(--hero-title); font-size: 16px; }
       .tap-lbl { margin: 10px 0 6px; font-size: 12.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
       .chip-days { font-weight: 600; opacity: 0.8; font-size: 12px; margin-left: 4px; }
       .actions-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
@@ -608,8 +629,18 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3.5c.6 2.3.6 4.2 0 6.5-.5 1.9-2 3.4-2 5.6a4.5 4.5 0 0 0 9 0c0-2.2-1.5-3.7-2-5.6-.6-2.3-.6-4.2 0-6.5"/><path d="M12 3.2v17.6" stroke-dasharray="2.5 3.4"/></svg>
             </span>
             <span>
-              <h3 data-i18n="nav_nails_t">Manicura</h3>
-              <p data-i18n="nav_nails_d">Servicios de uñas y cuidado de manos</p>
+              <h3 data-i18n="nav_svc_t">Servicios</h3>
+              <p data-i18n="nav_svc_d">Todo lo que ofrece, con precios y duración</p>
+            </span>
+            <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
+          </button>
+          <button type="button" class="navcard" data-goto="tarjeta" id="nav-loyalty" hidden>
+            <span class="ic">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><circle cx="7.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="16.5" cy="12" r="1.6"/></svg>
+            </span>
+            <span>
+              <h3 id="loy-nav-t">Tarjeta de sellos</h3>
+              <p id="loy-nav-d"></p>
             </span>
             <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
           </button>
@@ -682,22 +713,27 @@
         </section>
       </main>
 
-      <!-- ================= MANICURA ================= -->
+      <!-- ================= SERVICIOS ================= -->
       <main class="view" id="view-manicura">
         <div class="sec-head">
-          <h2 data-i18n="nails_h">Manicura</h2>
-          <p id="nails-intro">Manos cuidadas y diseños a tu estilo. El catálogo de servicios de Mey se está completando: en cuanto estén los precios y las duraciones, aparecen aquí.</p>
+          <h2 data-i18n="svc_h">Servicios</h2>
+          <p id="nails-intro"></p>
         </div>
+        <div id="svc-cats"></div>
         <section class="card">
-          <h3 data-i18n="nails_svc_h">Servicios</h3>
-          <div id="nails-services"></div>
-          <p style="margin:14px 0 0" id="nails-tbc"><span class="tbc" data-i18n="tbc">Por confirmar</span></p>
-        </section>
-        <section class="card">
-          <h3 data-i18n="nails_care_h">Antes de tu cita</h3>
-          <p data-i18n="nails_care_p">Llega con las uñas limpias y sin esmalte si puedes, y trae una foto del diseño que te gusta: así Mey prepara todo antes de que te sientes.</p>
+          <h3 data-i18n="svc_care_h">Antes de tu cita</h3>
+          <p data-i18n="svc_care_p">Llega unos minutos antes y, si quieres un diseño o un estilo concreto, trae una foto.</p>
           <button type="button" class="btn gold" data-goto="reservar" data-i18n="nails_book">Reservar mi cita</button>
         </section>
+      </main>
+
+      <!-- ================= TARJETA DE SELLOS ================= -->
+      <main class="view" id="view-tarjeta">
+        <div class="sec-head">
+          <h2 data-i18n="loy_h">Tarjeta de sellos</h2>
+          <p data-i18n="loy_intro">Cada visita suma un sello. Al completar la tarjeta, te llevas tu premio.</p>
+        </div>
+        <div id="loy-card"></div>
       </main>
 
       <!-- ================= ENTRENAMIENTO ================= -->
@@ -957,10 +993,10 @@
         <a id="foot-ig" href="https://www.instagram.com/mey_laffita_fitnes" target="_blank" rel="noopener">Instagram · @mey_laffita_fitnes</a>
       </footer>
     </div>
-    <script src="mapa-cuerpo.js?v=6"></script>
-    <script src="textos.js?v=6"></script>
-    <script src="contenido.js?v=6"></script>
-    <script src="ejercicios.js?v=6"></script>
-    <script src="app.js?v=6"></script>
+    <script src="mapa-cuerpo.js?v=7"></script>
+    <script src="textos.js?v=7"></script>
+    <script src="contenido.js?v=7"></script>
+    <script src="ejercicios.js?v=7"></script>
+    <script src="app.js?v=7"></script>
   </body>
 </html>
